@@ -1,0 +1,651 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gestão de Atletas | Alunos</title>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <link rel="stylesheet" href="style.css">
+    <style>
+        /* Reduzimos o padding vertical de 12px para 8px */
+        th, td {
+            padding: 8px 12px;
+            text-align: left;
+            border-bottom: 1px solid var(--border);
+            vertical-align: middle; /* Alinha o conteúdo ao centro verticalmente */
+        }
+
+        /*.avatar {
+            width: 35px;*/ /* Reduzi de 40px para 35px para ganhar espaço */
+            /*height: 35px;
+            border-radius: 50%;
+            object-fit: cover;
+            display: block;*/ /* Remove pequenos espaços fantasmas abaixo da imagem */
+        /*}*/
+
+        .avatar {
+            width: 48px;
+            height: 48px;
+            border-radius: 8px;
+            object-fit: cover;
+            background: #eee;
+        }
+
+        /* Garante que a célula dos botões não estique desnecessariamente */
+        .actions-cell {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+            height: 100%;
+            min-height: 35px; /* Mesma altura da foto */
+        }
+        
+        /* Estilos para a Barra de Progresso de Importação */
+        #import-progress-container {
+            display: none; /* Escondido por padrão */
+            margin: 20px 0;
+            background: #e2e8f0;
+            border-radius: 8px;
+            overflow: hidden;
+            height: 25px;
+            position: relative;
+            border: 1px solid #cbd5e1;
+        }
+
+        #import-progress-bar {
+            background: linear-gradient(90deg, #22c55e, #16a34a);
+            height: 100%;
+            width: 0%;
+            transition: width 0.2s ease-in-out;
+        }
+
+        #import-progress-text {
+            position: absolute;
+            width: 100%;
+            text-align: center;
+            font-size: 0.85rem;
+            line-height: 25px;
+            font-weight: bold;
+            color: #1e293b;
+        }
+        
+        /* Estilos para o Popup (Modal) */
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 1000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0,0,0,0.5);
+        }
+
+        .modal-content {
+            background-color: white;
+            margin: 5% auto;
+            padding: 20px;
+            border-radius: 8px;
+            width: 80%;
+            max-width: 600px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            position: relative;
+        }
+
+        .close {
+            position: absolute;
+            right: 20px;
+            top: 10px;
+            font-size: 28px;
+            font-weight: bold;
+            cursor: pointer;
+            color: #64748b;
+        }
+
+        .info-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+            margin-top: 20px;
+        }
+
+        .info-item {
+            border-bottom: 1px solid #f1f5f9;
+            padding-bottom: 5px;
+        }
+
+        .info-label {
+            font-size: 0.75rem;
+            color: #64748b;
+            font-weight: bold;
+            text-transform: uppercase;
+        }
+
+        .info-value {
+            font-size: 1rem;
+            color: #1e293b;
+        }
+
+        .info-foto {
+            width: 100px;
+            height: 100px;
+            border-radius: 50%;
+            object-fit: cover;
+            margin-bottom: 15px;
+            border: 3px solid var(--primary);
+        }
+
+    </style>
+</head>
+<body>
+
+    <nav>
+        <a href="index.html" class="back-link">← Menu Principal</a>
+        <div class="nav-actions" style="display: flex; gap: 10px;">
+            <button onclick="document.getElementById('file-import').click()" class="btn" style="background-color: #475569; color: white; border:none; cursor:pointer;">
+                📥 Importar
+            </button>
+            <input type="file" id="file-import" style="display: none;" accept=".csv" onchange="processarImportacao(this)">            <a href="avaliacao-form.html" class="btn" style="background-color: #64748b; color: white; text-decoration: none;">
+                📋 Avaliar Alunos
+            </a>
+
+            <a href="aluno-form.html" class="btn btn-primary">
+                + Novo Atleta
+            </a>
+        </div>
+    </nav>
+
+    <div class="container">
+        <div class="card">
+
+
+            <div id="import-progress-container">
+                <div id="import-progress-bar"></div>
+                <div id="import-progress-text">Preparando importação... 0%</div>
+            </div>
+            
+
+            <h2 style="display: flex; align-items: center; gap: 10px;">
+                Lista de Atletas
+                <span id="contador-alunos" style="background: var(--primary); color: white; padding: 2px 12px; border-radius: 20px; font-size: 0.9rem; font-weight: bold;">
+                    0
+                </span>
+            </h2>
+
+
+            <div class="filters-grid">
+                <div class="filter-group">
+                    <h4 class="filter-title">Filtros</h4>
+                    <div class="filter-controls">
+                        <div style="flex: 2; min-width: 250px;">
+                            <label>Pesquisar Atleta</label>
+                            <input type="text" id="search-nome" placeholder="Escreva o nome..." oninput="carregarAlunos()"
+                                   style="width: 100%; padding: 8px; border: 1px solid var(--border); border-radius: 5px;">
+                        </div>
+                        <div>
+                            <label>Género</label>
+                            <select id="filter-genero" onchange="carregarAlunos()">
+                                <option value="">Todos</option>
+                                <option value="true">Masculino</option>
+                                <option value="false">Feminino</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label>Escalão</label>
+                            <select id="filter-escalao" onchange="carregarAlunos()">
+                                <option value="">Selecione o Escalão</option>
+                                <option value="Infantis A">Sub 10 - Inf A</option>
+                                <option value="Infantis B">Sub 12 - Inf B</option>
+                                <option value="Iniciados">Sub 14 - Iniciados</option>
+                                <option value="Juvenis">Sub 16 - Juvenis</option>
+                                <option value="Juniores">Sub 18 - Juniores</option>
+                                <option value="Seniores">Seniores</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label>Turma</label>
+                            <select id="filter-turma" onchange="carregarAlunos()">
+                                <option value="">Todas</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="filter-group">
+                    <h4 class="filter-title">Ordenar</h4>
+                    <div class="filter-controls">
+                        <div>
+                            <label>Critério</label>
+                            <select id="order-by" onchange="carregarAlunos()">
+                                <option value="nome">Nome (A-Z)</option>
+                                <option value="numero">Número</option>
+                                <option value="escalao">Escalão</option>
+                                <option value="turma">Turma</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+
+            <table>
+                <thead>
+                    <tr>
+                        <th>Foto</th>
+                        <th>Nº</th>
+                        <th>Nome</th>
+                        <th>Dorsal</th>
+                        <th>Género</th>
+                        <th>Turma</th>
+                        <th>Escalão</th>
+                        <th>Ações</th>
+                    </tr>
+                </thead>
+                <tbody id="lista-alunos">
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div id="modal-info" class="modal">
+        <div class="modal-content">
+            <span class="close" onclick="fecharModal()">&times;</span>
+            <div id="modal-body">
+                <h3>Informações do Atleta</h3>
+                <div id="info-carregando">Carregando dados...</div>
+                <div id="info-detalhes" style="display: none;">
+                    <div style="text-align: center;">
+                        <img id="info-foto" src="" class="info-foto">
+                        <h2 id="info-nome"></h2>
+                    </div>
+                    <div class="info-grid" id="campos-aluno">
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="js/config.js"></script>
+    <script>
+        window.onload = async () => {
+            const { data: { session } } = await _supabase.auth.getSession();
+            if (!session) {
+                window.location.href = 'index.html'; // Volta para a index onde está o login
+            } else {
+                inicializar(); // Carrega os dados da página normalmente
+            }
+        };
+
+        async function carregarAlunos() {
+            const buscaNome = document.getElementById('search-nome').value; // Captura o que foi digitado
+            const genero = document.getElementById('filter-genero').value;
+            const escalao = document.getElementById('filter-escalao').value;
+            const turma = document.getElementById('filter-turma').value;
+            const ordem = document.getElementById('order-by').value;
+
+            // Inicia a query (nomes de tabelas em lowercase conforme instrução)
+            let query = _supabase.from('alunos').select('*, turmas(ano, turma)');
+
+            // Aplica filtros lógicos
+            if (buscaNome) {
+                query = query.ilike('nome', `%${buscaNome}%`);
+            }
+            if (genero !== "") {
+                query = query.eq('genero', genero === "true");
+            }
+            if (escalao !== "") {
+                query = query.eq('escalao', escalao);
+            }
+            if (turma !== "") {
+                query = query.eq('id_turma', turma);
+            }
+
+            // Aplica ordenação
+            const { data, error } = await query.order(ordem);
+
+            const tbody = document.getElementById('lista-alunos');
+            tbody.innerHTML = '';
+
+            if (error) {
+                console.error("Erro ao carregar alunos:", error);
+                return;
+            }
+
+            document.getElementById('contador-alunos').innerText = data ? data.length : 0;
+
+            data.forEach(a => {
+                const isMasc = a.genero === true;
+                const foto = a.foto || `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(a.nome)}`;
+                const turmaFormatada = a.turmas ? `${a.turmas.ano}º${a.turmas.turma}` : 'Sem Turma';
+                const dorsalClasse = getDorsalClass(a.escalao);
+                const dorsalValor = a.dorsal || '---';
+
+                tbody.innerHTML += `
+                            <tr>
+                                <td><img src="${foto}" class="avatar"></td>
+                                <td>${a.numero || '-'}</td>
+                                <td><strong>${a.nome}</strong></td>
+                                <td><span class="dorsal-badge ${dorsalClasse}">${dorsalValor}</span></td>
+                                <td><span class="${isMasc ? 'badge-m' : 'badge-f'}">${isMasc ? 'Masc' : 'Fem'}</span></td>
+                                <td>${turmaFormatada}</td>
+                                <td>${a.escalao || '-'}</td>
+                                <td style="vertical-align: middle;">
+                                    <div class="actions-cell">
+                                        <button onclick="abrirInfo(${a.id_aluno})" class="btn" 
+                                                style="background-color: #6366f1; color: white; padding: 5px 10px; font-size: 0.75rem; border:none; line-height: 1;">
+                                            Info
+                                        </button>
+        
+                                        <a href="aluno-form.html?id=${a.id_aluno}" class="btn btn-primary" 
+                                           style="padding: 5px 10px; font-size: 0.75rem; line-height: 1;">
+                                            Editar
+                                        </a>
+                                    </div>
+                                </td>
+                            </tr>
+                        `;
+            });
+        }
+
+        async function carregarTurmasFiltro() {
+            // Ordenamos primeiro pelo 'ano' (numérico) e depois pela 'turma' (letra/alfabético)
+            const { data, error } = await _supabase
+                .from('turmas')
+                .select('*')
+                .order('ano', { ascending: true })
+                .order('turma', { ascending: true });
+
+            const select = document.getElementById('filter-turma');
+
+            if (data) {
+                // Limpar opções existentes (exceto a primeira "Todas")
+                select.innerHTML = '<option value="todas">Todas</option>';
+
+                data.forEach(t => {
+                    const option = document.createElement('option');
+                    option.value = t.id_turma;
+                    option.textContent = `${t.ano}º${t.turma}`;
+                    select.appendChild(option);
+                });
+            }
+        }
+
+
+        async function abrirInfo(id) {
+            const modal = document.getElementById('modal-info');
+            const detalhes = document.getElementById('info-detalhes');
+            const carregando = document.getElementById('info-carregando');
+            const camposDiv = document.getElementById('campos-aluno');
+
+            modal.style.display = "block";
+            detalhes.style.display = "none";
+            carregando.style.display = "block";
+
+            // Busca os dados completos do aluno e da turma (sempre em minúsculas)
+            const { data: a, error } = await _supabase
+                .from('alunos')
+                .select('*, turmas(*)')
+                .eq('id_aluno', id)
+                .single();
+
+            if (error) {
+                alert("Erro ao carregar dados: " + error.message);
+                return;
+            }
+
+            // Preenche a foto e nome
+            document.getElementById('info-foto').src = a.foto || 'https://placehold.co/48';
+            document.getElementById('info-nome').innerText = a.nome;
+
+            // Mapeia todos os campos
+            const campos = [
+                { label: "Nº Chamada", value: a.numero },
+                { label: "Turma", value: a.turmas ? `${a.turmas.ano}º${a.turmas.turma}` : '-' },
+                { label: "Género", value: a.genero ? "Masculino" : "Feminino" },
+                { label: "Escalão", value: a.escalao },
+                { label: "Data de Nasc.", value: a.dn },
+                { label: "Nº Documento", value: a.doc_id },
+                { label: "Telefone Atleta", value: a.telefone },
+                { label: "Telefone E.E.", value: a.telefone_ee },
+                { label: "WhatsApp", value: a.whatsapp ? "Sim" : "Não" },
+                { label: "Protocolo", value: a.protocolo ? "Sim" : "Não" },
+                { label: "Escola Protocolo", value: a.escola_protocolo || "-" }
+            ];
+
+            camposDiv.innerHTML = campos.map(c => `
+                    <div class="info-item">
+                        <div class="info-label">${c.label}</div>
+                        <div class="info-value">${c.value || '-'}</div>
+                    </div>
+                `).join('');
+
+            carregando.style.display = "none";
+            detalhes.style.display = "block";
+        }
+
+        function fecharModal() {
+            document.getElementById('modal-info').style.display = "none";
+        }
+
+        // Fecha o modal se clicar fora do conteúdo branco
+        window.onclick = function (event) {
+            const modal = document.getElementById('modal-info');
+            if (event.target == modal) fecharModal();
+        }
+
+
+        async function processarImportacao(input) {
+            const file = input.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = async (e) => {
+                const text = e.target.result;
+                const linhas = text.split(/\r?\n/).map(l => l.trim()).filter(l => l !== "");
+                if (linhas.length < 2) return alert("Ficheiro vazio ou sem dados.");
+
+                // Elementos da barra de progresso
+                const container = document.getElementById('import-progress-container');
+                const bar = document.getElementById('import-progress-bar');
+                const textElement = document.getElementById('import-progress-text');
+
+                // Mostrar barra e resetar
+                container.style.display = 'block';
+                bar.style.width = '0%';
+                textElement.innerText = "Iniciando... 0%";
+
+                const primeiraLinha = linhas[0];
+                const separador = (primeiraLinha.split(';').length > primeiraLinha.split(',').length) ? ';' : ',';
+                const cabecalho = primeiraLinha.split(separador).map(h => h.trim().toLowerCase());
+
+                const getVal = (linhaArray, colName) => {
+                    const idx = cabecalho.indexOf(colName.toLowerCase());
+                    return idx !== -1 ? linhaArray[idx]?.trim() : null;
+                };
+
+                const atletasParaInserir = [];
+                const totalLinhas = linhas.length - 1;
+
+                for (let i = 1; i < linhas.length; i++) {
+                    const valores = linhas[i].split(separador);
+                    const nome = getVal(valores, 'nome');
+                    const anoCSV = parseInt(getVal(valores, 'ano'));
+                    const turmaCSV = getVal(valores, 'turma');
+
+                    if (nome && !isNaN(anoCSV) && turmaCSV) {
+                        const idTurma = await obterOuCriarTurmaId(anoCSV, turmaCSV);
+                        if (idTurma) {
+                            atletasParaInserir.push({
+                                nome: getVal(valores, 'nome')?.trim(),
+                                numero: parseInt(getVal(valores, 'numero')) || null,
+                                id_turma: idTurma,
+                                escalao: normalizarEscalao(getVal(valores, 'escalao')),
+                                genero: normalizarGenero(getVal(valores, 'genero')),
+                                dn: normalizarData(getVal(valores, 'dn')),
+                                doc_id: getVal(valores, 'doc_id'),
+                                telefone: getVal(valores, 'telefone'),
+                                telefone_ee: getVal(valores, 'telefone_ee'),
+                                whatsapp: normalizarBooleano(getVal(valores, 'whatsapp')),
+                                protocolo: normalizarBooleano(getVal(valores, 'protocolo')),
+                                escola_protocolo: getVal(valores, 'escola_protocolo')
+                            });
+                        }
+                    }
+
+                    // ATUALIZAÇÃO DA EVOLUÇÃO
+                    const progresso = Math.round((i / totalLinhas) * 100);
+                    bar.style.width = progresso + '%';
+                    textElement.innerText = `Processando: ${progresso}% (${i}/${totalLinhas} atletas)`;
+                }
+
+                // Finalização
+                if (atletasParaInserir.length > 0) {
+                    textElement.innerText = "A enviar para a base de dados...";
+                    const { error } = await _supabase.from('alunos').insert(atletasParaInserir);
+
+                    if (error) alert("Erro ao guardar: " + error.message);
+                    else {
+                        textElement.innerText = "Concluído com sucesso! 100%";
+                        setTimeout(() => { container.style.display = 'none'; }, 3000); // Esconde após 3 segundos
+                        carregarAlunos();
+                    }
+                } else {
+                    alert("Nenhum atleta válido para importar.");
+                    container.style.display = 'none';
+                }
+            };
+
+            reader.readAsText(file, 'ISO-8859-1');
+            input.value = '';
+        }
+
+
+
+        async function obterOuCriarTurmaId(ano, nomeTurma) {
+            // 1. Tentar procurar a turma existente
+            let { data: turmaExistente, error: searchError } = await _supabase
+                .from('turmas')
+                .select('id_turma')
+                .eq('ano', ano)
+                .eq('turma', nomeTurma)
+                .maybeSingle(); // Devolve um objeto ou null se não existir
+
+            if (turmaExistente) {
+                return turmaExistente.id_turma;
+            }
+
+            // 2. Se não existir, criar a nova turma
+            console.log(`Turma ${ano}º${nomeTurma} não encontrada. A criar...`);
+
+            const { data: novaTurma, error: insertError } = await _supabase
+                .from('turmas')
+                .insert([{ ano: ano, turma: nomeTurma }])
+                .select('id_turma')
+                .single();
+
+            if (insertError) {
+                console.error("Erro ao criar turma:", insertError.message);
+                return null;
+            }
+
+            return novaTurma.id_turma;
+        }
+
+        function normalizarEscalao(valor) {
+            if (!valor) return '-';
+
+            // Converte para minúsculas e remove espaços extra para facilitar a comparação
+            const v = valor.toLowerCase().trim();
+
+            // Dicionário de tradução: Abreviação -> Nome Oficial
+            const mapa = {
+                'inf a': 'Infantis A',
+                'inf b': 'Infantis B',
+                'ini': 'Iniciados',
+                'juv': 'Juvenis',
+                'cad': 'Cadetes',
+                'jun': 'Juniores',
+                'sub-23': 'Sub-23',
+                'elites': 'Elites',
+                'benj': 'Benjamins'
+            };
+
+            // Se a abreviação existir no mapa, devolve o oficial. 
+            // Caso contrário, devolve o valor original com a primeira letra maiúscula.
+            return mapa[v] || valor.charAt(0).toUpperCase() + valor.slice(1);
+        }
+
+
+        // Normaliza o Género: m, masc, masculino -> true | f, fem, feminino -> false
+        function normalizarGenero(valor) {
+            if (!valor) return true; // Padrão Masculino se estiver vazio
+            const v = valor.toLowerCase().trim();
+
+            const variantesMasc = ['m', 'masc', 'masculino'];
+            const variantesFem = ['f', 'fem', 'feminino'];
+
+            if (variantesMasc.includes(v)) return true;
+            if (variantesFem.includes(v)) return false;
+            return true;
+        }
+
+        // Normaliza campos Sim/Não: s, sim, y, yes -> true
+        function normalizarBooleano(valor) {
+            if (!valor) return false;
+            const v = valor.toLowerCase().trim();
+            const afirmativo = ['s', 'sim', 'x', 'true', '1'];
+            return afirmativo.includes(v);
+        }
+
+        function normalizarData(valor) {
+            if (!valor) return null;
+
+            // 1. Limpa espaços e substitui barras por traços para padronizar
+            let d = valor.trim().replace(/\//g, '-');
+
+            // 2. Divide a data pelos traços
+            const partes = d.split('-');
+
+            if (partes.length !== 3) return valor; // Devolve o original se não parecer uma data
+
+            // 3. Verifica se é formato Europeu (DD-MM-AAAA)
+            // Se a última parte tiver 4 dígitos, é o ano no fim
+            if (partes[2].length === 4) {
+                const dia = partes[0].padStart(2, '0');
+                const mes = partes[1].padStart(2, '0');
+                const ano = partes[2];
+                return `${ano}-${mes}-${dia}`;
+            }
+
+            // 4. Se a primeira parte tiver 4 dígitos, já está em formato internacional (AAAA-MM-DD)
+            if (partes[0].length === 4) {
+                return d;
+            }
+
+            return valor;
+        }
+
+        function getDorsalClass(escalao) {
+            if (!escalao) return 'badge-default';
+            const e = escalao.toLowerCase();
+            if (e.includes('benj')) return 'badge-benjamins';
+            if (e.includes('inf a')) return 'badge-infantis-a';
+            if (e.includes('inf b')) return 'badge-infantis-b';
+            if (e.includes('ini')) return 'badge-iniciados';
+            if (e.includes('juv')) return 'badge-juvenis';
+            if (e.includes('cad')) return 'badge-cadetes';
+            if (e.includes('jun')) return 'badge-juniores';
+            if (e.includes('sub')) return 'badge-sub-23';
+            if (e.includes('elite')) return 'badge-elites';
+            return 'badge-default';
+        }
+
+        // Carrega a lista assim que a página abre
+        window.onload = () => {
+            carregarTurmasFiltro();
+            carregarAlunos();
+        };
+
+    </script>
+</body>
+</html>

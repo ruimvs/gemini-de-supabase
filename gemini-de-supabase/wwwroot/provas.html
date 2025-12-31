@@ -1,0 +1,611 @@
+﻿<!DOCTYPE html>
+<html lang="pt">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title id="form-title">Inscrições em Provas | BTT</title>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <link rel="stylesheet" href="style.css">
+    <style>
+        .top-form-container {
+            display: none;
+            margin-bottom: 24px;
+        }
+
+        .aluno-presenca {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 12px 20px;
+            border-bottom: 1px solid var(--border);
+            transition: background 0.2s;
+        }
+
+            .aluno-presenca:hover {
+                background-color: #f8fafc;
+            }
+
+        .aluno-info {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+
+        .switch {
+            position: relative;
+            display: inline-block;
+            width: 44px;
+            height: 24px;
+        }
+
+            .switch input {
+                opacity: 0;
+                width: 0;
+                height: 0;
+            }
+
+        .slider {
+            position: absolute;
+            cursor: pointer;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: #ccc;
+            transition: .4s;
+            border-radius: 24px;
+        }
+
+            .slider:before {
+                position: absolute;
+                content: "";
+                height: 18px;
+                width: 18px;
+                left: 3px;
+                bottom: 3px;
+                background-color: white;
+                transition: .4s;
+                border-radius: 50%;
+            }
+
+        input:checked + .slider {
+            background-color: var(--success);
+        }
+
+            input:checked + .slider:before {
+                transform: translateX(20px);
+            }
+
+        .header-treinos {
+            display: flex;
+            gap: 20px;
+            align-items: flex-end;
+            background: #fff;
+            padding: 20px;
+            border-radius: 12px;
+            margin-bottom: 20px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+        }
+
+        .stats-badge {
+            margin-left: auto;
+            background: #f1f5f9;
+            padding: 6px 12px;
+            border-radius: 20px;
+            font-weight: 700;
+            color: var(--primary);
+            border: 1px solid #e2e8f0;
+        }
+
+        .avatar {
+            width: 48px;
+            height: 48px;
+            border-radius: 8px;
+            object-fit: cover;
+            background: #eee;
+        }
+
+        .btn:disabled {
+            background-color: #ccc;
+            cursor: not-allowed;
+            opacity: 0.6;
+        }
+
+        /* Estilos para classificação e pontos */
+        .input {
+            width: 90px; /* Largura fixa ideal para números */
+            max-width: 90px; /* Garante que não cresce */
+            text-align: center; /* Centra o número para ficar mais bonito */
+            padding: 5px;
+            border: 1px solid var(--border);
+            border-radius: 6px;
+        }
+
+            /* Opcional: destaque visual quando o campo está bloqueado */
+            .input:disabled {
+                background-color: #f1f5f9;
+                opacity: 0.5;
+                cursor: not-allowed;
+            }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+            background: white;
+            border-radius: 8px;
+            overflow: hidden;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+        }
+
+        th, td {
+            padding: 8px 12px;
+            text-align: left;
+            border-bottom: 1px solid var(--border);
+            vertical-align: middle;
+        }
+
+        th {
+            background-color: #f8fafc;
+            font-weight: 600;
+            color: var(--primary);
+            text-transform: uppercase;
+            font-size: 0.8rem;
+            letter-spacing: 0.05em;
+        }
+    </style>
+</head>
+
+<body>
+    <nav class="container">
+        <a href="index.html" class="back-link">← Menu Principal</a>
+        <div style="display: flex; gap: 10px;">
+            <a href="estatisticas_provas.html" id="link-estatisticas" class="btn" style="background: #64748b; color: white; text-decoration: none; display: flex; align-items: center; gap: 8px;">
+                Ver Estatísticas 📊
+            </a>
+            <button onclick="toggleForm()" class="btn btn-primary" id="btn-nova-prova">+ Nova Prova</button>
+            <button onclick="exportarInscritos()" class="btn" style="background-color: #10b981; color: white; margin-left: 10px;">
+                Exportar Inscritos
+            </button>
+        </div>
+    </nav>
+
+    <div class="container">
+        <div id="card-formulario" class="card top-form-container">
+            <h2 id="box_title" style="margin-bottom: 20px;">Inserir Nova Prova</h2>
+            <div style="display: grid; grid-template-columns: 1fr 2fr auto; gap: 20px; align-items: flex-end;">
+                <input type="hidden" id="edit-id-prova">
+                <div>
+                    <label>Data</label>
+                    <input type="date" id="data_prova">
+                </div>
+                <div>
+                    <label>Local</label>
+                    <input type="text" id="local_prova" placeholder="Ex: EB23 de Famalicão">
+                </div>
+                <div style="display: flex; gap: 10px;">
+                    <button onclick="toggleForm()" class="btn" style="background: #eee;">Cancelar</button>
+                    <button onclick="salvarProva()" class="btn btn-primary" id="btn-nova-prova">Guardar Prova</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="header-treinos">
+            <div style="flex: 1; display: flex; gap: 15px; align-items: flex-start;">
+                <div style="flex: 1; display: flex; flex-direction: column; gap: 5px;">
+                    <label style="display:block; font-weight:600; font-size: 0.85rem; color: var(--text-muted);">Selecionar Prova</label>
+                    <div style="display: flex; gap: 10px; align-items: center;">
+                        <select id="select-prova" onchange="carregarListaInscritos()" style="flex: 1; height: 42px;">
+                            <option value="">A carregar provas...</option>
+                        </select>
+                        <button id="btn-editar" onclick="prepararEdicao()" class="btn" style="background: var(--warning); color: white; height: 42px; padding: 0 15px;">Editar ✏️</button>
+                        <button id="btn-eliminar" onclick="eliminarProva()" class="btn" style="background: var(--danger); color: white; height: 42px; padding: 0 15px;">Eliminar 🗑️</button>
+                    </div>
+                    <label id="label_local_prova" style="font-size: 0.6rem; color: var(--text-main); font-weight: 400; margin-top: 2px; margin-left: 20px;">Local da Prova</label>
+                </div>
+            </div>
+            <div id="contagem-stats" class="stats-badge" style="align-self: flex-start; margin-top: 35px;">
+                Inscritos: <span id="num-inscritos">0</span> / <span id="total-alunos">0</span>
+            </div>
+        </div>
+
+        <table>
+            <thead>
+                <tr>
+                    <th>Atleta</th>
+                    <th style="text-align: center;">Dorsal</th>
+                    <th style="text-align: center; width: 80px;">Pos.</th>
+                    <th style="text-align: center; width: 80px;">Pts.</th>
+                    <th style="text-align: center; width: 80px;">Inscrito</th>
+                </tr>
+            </thead>
+            <tbody id="lista-inscricoes">
+            </tbody>
+        </table>            
+    </div>
+
+    <script src="js/config.js"></script>
+    <script>
+        window.onload = async () => {
+            const { data: { session } } = await _supabase.auth.getSession();
+            if (!session) {
+                window.location.href = 'index.html'; // Volta para a index onde está o login
+            } else {
+                inicializar(); // Carrega os dados da página normalmente
+            }
+        };
+
+        let atletasCarregados = []; // Variável global para guardar os dados da consulta
+
+        // Função para alternar visibilidade do formulário (botões nova prova e cancelar)
+        function toggleForm() {
+            const form = document.getElementById('card-formulario');
+            const btnNovo = document.getElementById('btn-nova-prova');
+            const btnEdit = document.getElementById('btn-editar');
+            const btnElim = document.getElementById('btn-eliminar');
+
+
+            if (form.style.display === 'none' || form.style.display === '') {
+                form.style.display = 'block';
+                btnNovo.style.display = 'none';
+                btnEdit.disabled = true;
+                btnElim.disabled = true;
+            } else {
+                form.style.display = 'none';
+                btnNovo.style.display = 'flex';
+                btnNovo.disabled = false;
+                btnEdit.disabled = false;
+                btnElim.disabled = false;
+            }
+        }
+
+        async function toggleInscricao(idAluno, idProva, checked, element) {
+            // Validação de segurança
+            if (!element) {
+                console.error("Erro: O elemento HTML não foi passado para a função.");
+                return;
+            }
+
+            const span = document.getElementById('num-inscritos');
+            let valor = parseInt(span.innerText) || 0;
+
+            // Tenta encontrar a linha, seja ela um <tr> (tabela) ou uma <div> (estilo antigo)
+            const linha = element.closest('tr') || element.closest('.aluno-presenca');
+
+            if (!linha) {
+                console.error("Não foi possível encontrar a linha do aluno.");
+                return;
+            }
+
+            const inputs = linha.querySelectorAll('input[type="number"]');
+
+            if (checked) {
+                const { error } = await _supabase
+                    .from('provas_aluno')
+                    .insert([{ id_aluno: idAluno, id_prova: idProva }]);
+
+                if (!error) {
+                    span.innerText = valor + 1;
+
+                    // ATUALIZA LISTA PARA EXPORTAÇÃO
+                    const aluno = atletasCarregados.find(a => a.id_aluno === idAluno);
+                    if (aluno) {
+                        if (!aluno.provas_aluno) aluno.provas_aluno = [];
+                        aluno.provas_aluno.push({ id_aluno: idAluno, id_prova: parseInt(idProva) });
+                    }
+
+                    inputs.forEach(input => {
+                        input.disabled = false;
+                        input.style.opacity = "1";
+                        input.style.cursor = "text";
+                    });
+                }
+            } else {
+                const { error } = await _supabase
+                    .from('provas_aluno')
+                    .delete()
+                    .eq('id_aluno', idAluno)
+                    .eq('id_prova', idProva);
+
+                if (!error) {
+                    span.innerText = valor - 1;
+
+                    // ATUALIZA LISTA PARA EXPORTAÇÃO
+                    const aluno = atletasCarregados.find(a => a.id_aluno === idAluno);
+                    if (aluno && aluno.provas_aluno) {
+                        aluno.provas_aluno = aluno.provas_aluno.filter(p => String(p.id_prova) !== String(idProva));
+                    }
+
+                    inputs.forEach(input => {
+                        input.disabled = true;
+                        input.value = '';
+                        input.style.opacity = "0.5";
+                        input.style.cursor = "not-allowed";
+                    });
+                }
+            }
+        }
+
+        async function carregarProvas() {
+            const { data: provas } = await _supabase.from('provas').select('*').order('data', { ascending: false });
+            const select = document.getElementById('select-prova');
+            select.innerHTML = '<option value="">Escolha uma prova...</option>';
+            if (provas) {
+                provas.forEach(p => {
+                    const opt = document.createElement('option');
+                    opt.value = p.id_prova;
+                    opt.dataset.data = p.data;
+                    opt.dataset.local = p.local || '';
+                    opt.textContent = `${new Date(p.data).toLocaleDateString('pt-PT')} - ${p.local}`;
+                    select.appendChild(opt);
+                });
+                if (provas.length > 0) { select.value = provas[0].id_prova; carregarListaInscritos(); }
+            }
+        }
+
+        async function salvarProva() {
+            const id = document.getElementById('edit-id-prova').value;
+            const dataVal = document.getElementById('data_prova').value;
+            const localVal = document.getElementById('local_prova').value;
+            if (!dataVal) return alert("Selecione a data!");
+            const payload = { data: dataVal, local: localVal };
+            if (id) {
+                await _supabase.from('provas').update(payload).eq('id_prova', id);
+            } else {
+                await _supabase.from('provas').insert([payload]);
+            }
+            location.reload();
+
+            document.getElementById('btn-nova-prova').disabled = false;
+            document.getElementById('btn-eliminar').disabled = false;
+        }
+
+        async function carregarListaInscritos() {
+            const idProva = document.getElementById('select-prova').value;
+            document.getElementById('link-estatisticas').href = `estatisticas_provas.html?id=${idProva}`;
+            const card = document.getElementById('card-inscricoes');
+            const labelLocal = document.getElementById('label_local_prova');
+
+            // 1. Verificar se há uma prova selecionada
+            if (!idProva || idProva == "") {
+                card.style.display = 'none';
+                return;
+            }
+
+            // Atualiza a label do local (buscando no dataset da option selecionada)
+            const select = document.getElementById('select-prova');
+            const optionSelecionada = select.options[select.selectedIndex];
+            labelLocal.innerText = optionSelecionada ? optionSelecionada.dataset.local : "";
+
+            let query = _supabase.from('alunos').select('*, provas_aluno(*)');
+            const { data: alunos, error } = await query;
+            if (error) {
+                console.error("Erro Supabase:", error);
+                atletasCarregados = []; // Garante que volta a ser um array vazio em caso de erro
+                return;
+            }
+            atletasCarregados = alunos || [];
+
+            const [resAlunos, resInscritos] = await Promise.all([
+                _supabase.from('alunos').select('*, turmas(ano, turma)').order('nome'),
+                _supabase.from('provas_aluno').select('*').eq('id_prova', idProva)
+            ]);
+
+            const totalInscritos = resInscritos.data ? resInscritos.data.length : 0;
+            document.getElementById('num-inscritos').innerText = totalInscritos;
+            document.getElementById('total-alunos').innerText = resAlunos.data ? resAlunos.data.length : 0;
+
+            const inscritosMap = new Map((resInscritos.data || []).map(i => [i.id_aluno, i]));
+            const lista = document.getElementById('lista-inscricoes');
+            lista.innerHTML = '';
+
+            if (resAlunos.data) {
+                resAlunos.data.forEach(aluno => {
+                    const inscricao = aluno.provas_aluno ? aluno.provas_aluno.find(p => p.id_prova == idProva) : null;
+                    const dadosInscricao = inscritosMap.get(aluno.id_aluno);
+                    const isInscrito = !!dadosInscricao;
+                    const foto = aluno.foto || `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(aluno.nome)}`;
+                    const classificacao = inscricao ? (inscricao.classificacao || "") : "";
+                    const pontos = inscricao ? (inscricao.pontos || "") : "";
+
+                    // Lógica para os badges de género do teu style.css
+                    const generoClasse = aluno.genero === true ? 'badge-m' : 'badge-f';
+                    const generoSigla = aluno.genero === true ? 'Masc' : 'Fem';
+
+                    const dorsalClasse = getDorsalClass(aluno.escalao);
+                    const dorsalValor = aluno.dorsal || '---';
+
+                    const tr = document.createElement('tr');
+                    tr.innerHTML = `
+                            <td>
+                                <div style="display: flex; align-items: center; gap: 12px;">
+                                    <img src="${foto}" class="avatar">
+                                    <div>
+                                        <strong style="display: block; font-size: 0.95rem;">${aluno.nome}</strong>
+                                        <small style="color: #64748b;">${aluno.escalao || '---'}</small>
+                                    </div>
+                                </div>
+                            </td>
+                            <td style="text-align: center;">
+                                <span class="dorsal-badge ${dorsalClasse}">
+                                    ${aluno.dorsal || '---'}
+                                </span>
+                            </td>
+                            <td style="text-align: center;">
+                                <input type="number" value="${classificacao}" placeholder="Pos" 
+                                       onchange="atualizarClassificacaoComPontos(${aluno.id_aluno}, ${idProva}, this.value, this)"
+                                       style="width: 60px; padding: 5px; border: 1px solid var(--border); border-radius: 4px; text-align: center;">
+                            </td>
+                            <td style="text-align: center;">
+                                <input type="number" value="${pontos}" placeholder="Pts" readonly
+                                       style="width: 60px; padding: 5px; border: 1px solid var(--border); border-radius: 4px; background: #f1f5f9; text-align: center;">
+                            </td>
+                            <td style="text-align: center;">
+                                <label class="switch">
+                                    <input type="checkbox" ${isInscrito ? 'checked' : ''} 
+                                           onchange="toggleInscricao(${aluno.id_aluno}, ${idProva}, this.checked, this)">
+                                    <span class="slider round"></span>
+                                </label>
+                            </td>
+                        `;
+                    lista.appendChild(tr);
+                });
+            }
+        }
+
+        async function atualizarDados(idAluno, idProva, campo, valor) {
+            const valorTratado = valor === "" ? null : parseInt(valor);
+            console.log(`A gravar: Aluno ${idAluno}, Prova ${idProva}, Campo ${campo}, Valor ${valorTratado}`);
+
+            const update = {};
+            update[campo] = valor || 0;
+
+            const { error } = await _supabase
+                .from('provas_aluno')
+                .update(update)
+                .eq('id_aluno', idAluno)
+                .eq('id_prova', idProva);
+
+            if (error) {
+                console.error("Erro ao atualizar:", error);
+                alert("Erro ao gravar dados.");
+            }        }
+
+        async function eliminarProva() {
+            const id = document.getElementById('select-prova').value;
+            if (id && confirm("Eliminar esta prova e todas as inscrições?")) {
+                await _supabase.from('provas').delete().eq('id_prova', id);
+                location.reload();
+            }
+        }
+
+        function prepararEdicao() {
+            const select = document.getElementById('select-prova');
+            const option = select.options[select.selectedIndex];
+            document.getElementById('box_title').textContent = "Editar Prova";
+            document.getElementById('card-formulario').style.display = 'block';
+            document.getElementById('edit-id-prova').value = select.value;
+            document.getElementById('data_prova').value = option.dataset.data.split('T')[0];
+            document.getElementById('local_prova').value = option.dataset.local;
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+
+            document.getElementById('btn-nova-prova').disabled = true;
+            document.getElementById('btn-eliminar').disabled = true;
+            document.getElementById('btn-editar').disabled = true;
+     }
+
+        function calcularPontos(classificacao) {
+            const pos = parseInt(classificacao);
+            if (isNaN(pos) || pos <= 0) return 0;
+
+            const tabelaPontos = {
+                1: 35, 2: 30, 3: 27, 4: 25, 5: 23,
+                6: 21, 7: 19, 8: 17, 9: 15, 10: 13,
+                11: 11, 12: 9, 13: 8, 14: 7, 15: 6,
+                16: 5, 17: 4, 18: 3, 19: 2
+            };
+
+            // Se for 20 ou mais, retorna 1 ponto. Caso contrário, usa a tabela.
+            return tabelaPontos[pos] || (pos >= 20 ? 1 : 0);
+        }
+
+        async function atualizarClassificacaoComPontos(idAluno, idProva, classificacao, inputClassificacao) {
+            // 1. Calcular os novos pontos
+            const novosPontos = calcularPontos(classificacao);
+
+            // 2. Encontrar o input de pontos na mesma linha para atualizar a interface
+            const linha = inputClassificacao.closest('.aluno-presenca');
+            const inputPontos = linha.querySelector('input[placeholder="Pts"]');
+
+            if (inputPontos) {
+                inputPontos.value = novosPontos;
+            }
+
+            // 3. Gravar ambos os valores no Supabase na tabela provas_aluno
+            const { error } = await _supabase
+                .from('provas_aluno')
+                .update({
+                    classificacao: classificacao || null,
+                    pontos: novosPontos
+                })
+                .eq('id_aluno', idAluno)
+                .eq('id_prova', idProva);
+
+            if (error) {
+                console.error("Erro ao gravar classificação e pontos:", error);
+                alert("Erro ao gravar dados.");
+            }
+        }
+
+        function getDorsalClass(escalao) {
+            if (!escalao) return 'badge-default';
+            const e = escalao.toLowerCase();
+
+            if (e.includes('benj')) return 'badge-benjamins';
+            if (e.includes('inf a')) return 'badge-infantis-a';
+            if (e.includes('inf b')) return 'badge-infantis-b';
+            if (e.includes('ini')) return 'badge-iniciados';
+            if (e.includes('juv')) return 'badge-juvenis';
+            if (e.includes('cad')) return 'badge-cadetes';
+            if (e.includes('jun')) return 'badge-juniores';
+            if (e.includes('sub')) return 'badge-sub-23';
+            if (e.includes('elite')) return 'badge-elites';
+
+            return 'badge-default';
+        }
+
+        function exportarInscritos() {
+            const idProva = document.getElementById('select-prova').value;
+
+            if (!idProva) {
+                alert("Erro: ID da prova não encontrado no URL.");
+                return;
+            }
+
+            if (!atletasCarregados || atletasCarregados.length === 0) {
+                alert("A lista de atletas ainda não foi carregada.");
+                return;
+            }
+
+            // FILTRO: Procura atletas que tenham a inscrição ativa para ESTA prova
+            const inscritos = atletasCarregados.filter(aluno => {
+                return aluno.provas_aluno && aluno.provas_aluno.some(p => String(p.id_prova) === String(idProva));
+            });
+
+            if (inscritos.length === 0) {
+                alert("Não existem inscrições ativas para exportar nesta prova.");
+                return;
+            }
+
+            // Cabeçalho e processamento (Esquema: nome, dorsal, escalao, genero, doc_id, data)
+            let csvContent = ";;;;;;;Nome;Dorsal;Escalão;;Género;;Documento ID;;Ano Nascimento;;\n";
+
+            inscritos.forEach(aluno => {
+                const nome = aluno.nome || "---";
+                const dorsal = aluno.dorsal || "---";
+                const escalao = aluno.escalao || "---";
+                const generoStr = aluno.genero ? "MASC." : "FEM.";
+                const doc_id = aluno.doc_id || "---";
+                const anoNascimento = aluno.dn ? aluno.dn.split('-')[0] : "---";
+
+                csvContent += `;;;;;;;${nome};${dorsal};${escalao};;${generoStr};;${doc_id};;${anoNascimento};;\n`;
+            });
+
+            // Download do ficheiro
+            const blob = new Blob(["\ufeff" + csvContent], { type: 'text/csv;charset=utf-8;' });
+            const link = document.createElement("a");
+            link.href = URL.createObjectURL(blob);
+
+            // Tenta obter o nome da prova para o título do ficheiro
+            const tituloProva = document.getElementById('form-title')?.innerText || "prova";
+            link.download = `inscritos_${tituloProva.replace(/\s+/g, '_')}.csv`;
+
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        }
+
+        window.onload = carregarProvas;
+    </script>
+</body>
+</html>

@@ -1,0 +1,284 @@
+﻿<!DOCTYPE html>
+<html lang="pt">
+<head>
+    <meta charset="UTF-8">
+    <title>Definições e Gestão de Dados</title>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <link rel="stylesheet" href="style.css">
+    <style>
+        .management-section {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 25px;
+            margin-top: 20px;
+        }
+
+        .card-config {
+            background: white;
+            padding: 25px;
+            border-radius: 12px;
+            border: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+            .card-config h3 {
+                border-bottom: 2px solid var(--light-bg);
+                padding-bottom: 10px;
+                margin-bottom: 5px;
+            }
+
+        .btn-group {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .btn-backup {
+            background: var(--danger);
+            color: white;
+        }
+
+        .btn-restore {
+            background: var(--warning);
+            color: white;
+        }
+
+        /* Esconder o input de ficheiro real para usar um botão bonito */
+        .input-file-hidden {
+            display: none;
+        }
+
+        .warning-box {
+            background: #fffbeb;
+            border-left: 4px solid var(--warning);
+            padding: 15px;
+            margin-bottom: 20px;
+            font-size: 0.9rem;
+            color: #92400e;
+        }
+
+        .btn-group {
+            display: flex;
+            gap: 12px;
+            margin-top: auto; /* Empurra os botões para o fundo do card */
+        }
+
+        .btn-action {
+            flex: 1; /* Faz com que ambos tenham a mesma largura */
+            padding: 12px;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: filter 0.2s;
+        }
+
+            .btn-action:hover {
+                filter: brightness(0.9);
+            }
+
+        /* Esconder o input de ficheiro real, usar o contentor como botão */
+        .file-input-wrapper {
+            flex: 1;
+            position: relative;
+        }
+
+            .file-input-wrapper input[type=file] {
+                position: absolute;
+                left: 0;
+                top: 0;
+                opacity: 0;
+                width: 100%;
+                height: 100%;
+                cursor: pointer;
+            }
+    </style>
+</head>
+<body>
+    <nav><a href="index.html" class="back-link">← Menu Principal</a></nav>
+
+    <div class="table-container">
+        <h2>⚙️ Gestão de Dados e Segurança</h2>
+
+        <div class="warning-box">
+            <strong>Atenção:</strong> A função de importar irá adicionar os dados do ficheiro à base de dados atual.
+            Certifica-te que o ficheiro JSON é um backup válido gerado por este sistema.
+        </div>
+
+        <div class="management-section">
+            <div class="card-config">
+                <h3>👥 Alunos</h3>
+                <p>Cópia de segurança da lista de atletas e informações pessoais.</p>
+                <div class="btn-group">
+                    <button onclick="exportarTabela('alunos')" class="btn-action btn-backup">Exportar JSON</button>
+                    <button onclick="document.getElementById('import-alunos').click()" class="btn-action btn-restore">Importar</button>
+                    <input type="file" id="import-alunos" class="input-file-hidden" accept=".json" onchange="importarDados(this, 'alunos')">
+                </div>
+            </div>
+
+            <div class="card-config">
+                <h3>🏫 Turmas</h3>
+                <p>Lista de turmas, anos e Diretores de Turma associados.</p>
+                <div class="btn-group">
+                    <button onclick="exportarTabela('turmas')" class="btn-action btn-backup">Exportar JSON</button>
+                    <button onclick="document.getElementById('import-turmas').click()" class="btn-action btn-restore">Importar</button>
+                    <input type="file" id="import-turmas" class="input-file-hidden" accept=".json" onchange="importarDados(this, 'turmas')">
+                </div>
+            </div>
+
+            <div class="card-config">
+                <h3>🏆 Treinos</h3>
+                <p>Assiduidade aos treinos.</p>
+                <div class="btn-group">
+                    <button onclick="exportarTreinosCompleto()" class="btn-action btn-backup">Exportar JSON</button>
+                    <button onclick="document.getElementById('import-treinos').click()" class="btn-action btn-restore">Importar</button>
+                    <input type="file" id="import-treinos" class="input-file-hidden" accept=".json" onchange="importarDados(this, 'treinos_aluno')">
+                </div>
+            </div>
+
+            <div class="card-config">
+                <h3>🏆 Provas e Resultados</h3>
+                <p>Histórico de classificações e pontos obtidos em competições.</p>
+                <div class="btn-group">
+                    <button onclick="exportarProvasCompleto()" class="btn-action btn-backup">Exportar JSON</button>
+                    <button onclick="document.getElementById('import-provas').click()" class="btn-action btn-restore">Importar</button>
+                    <input type="file" id="import-provas" class="input-file-hidden" accept=".json" onchange="importarDados(this, 'provas_aluno')">
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="js/config.js"></script>
+    <script>
+
+        window.onload = async () => {
+            const { data: { session } } = await _supabase.auth.getSession();
+            if (!session) {
+                window.location.href = 'index.html'; // Volta para a index onde está o login
+            } else {
+                inicializar(); // Carrega os dados da página normalmente
+            }
+        };
+
+        // --- FUNÇÃO DE EXPORTAÇÃO ---
+        async function exportarTabela(tabela) {
+            const { data, error } = await _supabase.from(tabela).select('*');
+            if (error) return alert("Erro: " + error.message);
+
+            const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+            const url = window.URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `backup_${tabela}_${new Date().toISOString().split('T')[0]}.json`;
+            a.click();
+        }
+
+        async function exportarTreinosCompleto() {
+            // Procura dados nas duas tabelas simultaneamente
+            const [resTreinos, resPresencas] = await Promise.all([
+                _supabase.from('treinos').select('*'),
+                _supabase.from('treinos_aluno').select('*')
+            ]);
+
+            if (resTreinos.error || resPresencas.error) {
+                return alert("Erro ao exportar dados de treinos.");
+            }
+
+            const backupGeral = {
+                treinos: resTreinos.data,
+                treinos_aluno: resPresencas.data
+            };
+
+            const blob = new Blob([JSON.stringify(backupGeral, null, 2)], { type: 'application/json' });
+            const url = window.URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `backup_TREINOS_COMPLETO_${new Date().toISOString().split('T')[0]}.json`;
+            a.click();
+        }
+
+        async function exportarProvasCompleto() {
+            // Procura dados nas duas tabelas simultaneamente
+            const [resProvas, resInscricoes] = await Promise.all([
+                _supabase.from('provas').select('*'),
+                _supabase.from('provas_aluno').select('*')
+            ]);
+
+            if (resProvas.error || resInscricoes.error) {
+                return alert("Erro ao exportar dados de provas.");
+            }
+
+            const backupProvas = {
+                provas: resProvas.data,
+                provas_aluno: resInscricoes.data
+            };
+
+            const blob = new Blob([JSON.stringify(backupProvas, null, 2)], { type: 'application/json' });
+            const url = window.URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `backup_PROVAS_COMPLETO_${new Date().toISOString().split('T')[0]}.json`;
+            a.click();
+        }
+
+
+        // --- FUNÇÃO DE IMPORTAÇÃO ---
+        async function importarDados(input, tabelaAlvo) {
+            const file = input.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = async (e) => {
+                try {
+                    const conteudo = JSON.parse(e.target.result);
+
+                    // 1. Verificar se é um Backup Consolidado (Objeto com múltiplas tabelas)
+                    if (!Array.isArray(conteudo) && typeof conteudo === 'object') {
+                        if (!confirm("Detetado backup consolidado. Desejas restaurar todas as tabelas incluídas?")) return;
+
+                        // Mapeamento de tabelas principais e suas dependentes
+                        const tabelasPrincipais = ['alunos', 'turmas', 'treinos', 'provas'];
+                        const tabelasDependentes = ['treinos_aluno', 'provas_aluno'];
+
+                        // Importar primeiro as tabelas principais (evita erro de chave estrangeira)
+                        for (const tab of tabelasPrincipais) {
+                            if (conteudo[tab] && conteudo[tab].length > 0) {
+                                await _supabase.from(tab).insert(conteudo[tab]);
+                            }
+                        }
+
+                        // Importar depois as tabelas de ligação
+                        for (const tab of tabelasDependentes) {
+                            if (conteudo[tab] && conteudo[tab].length > 0) {
+                                await _supabase.from(tab).insert(conteudo[tab]);
+                            }
+                        }
+                        alert("Backup consolidado restaurado com sucesso!");
+                    }
+
+                    // 2. Verificar se é um Backup Simples (Array de uma única tabela)
+                    else if (Array.isArray(conteudo)) {
+                        if (!confirm(`Importar ${conteudo.length} registos para a tabela "${tabelaAlvo}"?`)) return;
+
+                        const { error } = await _supabase.from(tabelaAlvo).insert(conteudo);
+                        if (error) throw error;
+                        alert(`Dados de ${tabelaAlvo} importados com sucesso!`);
+                    }
+
+                    location.reload();
+                } catch (err) {
+                    console.error("Erro na importação:", err);
+                    alert("Erro: Verifique se o ficheiro JSON é válido ou se existem IDs duplicados na base de dados.");
+                }
+            };
+            reader.readAsText(file);
+        }
+    </script>
+</body>
+</html>

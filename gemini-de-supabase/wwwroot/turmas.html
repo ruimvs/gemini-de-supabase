@@ -1,0 +1,201 @@
+﻿<!DOCTYPE html>
+<html lang="pt">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gestão de Turmas</title>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <link rel="stylesheet" href="style.css">
+    <style>
+        /* Ajuste para o formulário aparecer no topo em largura total ou grelha */
+        .top-form-container {
+            display: none; /* Escondido por padrão */
+            margin-bottom: 24px;
+        }
+
+        .header-actions {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+
+        .info-dt {
+            font-size: 0.85rem;
+            color: var(--text-muted);
+            display: block;
+            margin-top: 2px;
+        }
+
+        /* Grelha interna do formulário para não ficar demasiado largo */
+        .form-grid-turma {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+        }
+    </style>
+</head>
+<body>
+    <nav class="container">
+        <a href="index.html" class="back-link">← Menu Principal</a>
+        <button onclick="toggleForm()" class="btn btn-primary" id="btn-toggle-form">+ Adicionar Turma</button>
+    </nav>
+
+    <div class="container">
+
+        <div id="card-formulario" class="card top-form-container">
+            <h2 id="form-title" style="margin-bottom: 20px;">Nova Turma</h2>
+            <input type="hidden" id="id_turma">
+
+            <div class="form-grid-turma">
+                <div class="form-group">
+                    <label>Ano</label>
+                    <input type="number" id="ano" placeholder="Ex: 7, 8...">
+                </div>
+
+                <div class="form-group">
+                    <label>Letra</label>
+                    <input type="text" id="turma" placeholder="Ex: A, B...">
+                </div>
+
+                <div class="form-group">
+                    <label>Diretor de Turma</label>
+                    <input type="text" id="nome_dt" placeholder="Nome do Professor">
+                </div>
+
+                <div class="form-group">
+                    <label>Email DT</label>
+                    <input type="text" id="email_dt" placeholder="utilizador">
+                </div>
+            </div>
+
+            <div style="margin-top: 20px; display: flex; gap: 10px; justify-content: flex-end;">
+                <button onclick="toggleForm()" class="btn" style="background: #eee; color: var(--text-main);">Cancelar</button>
+                <button onclick="salvarTurma()" class="btn btn-primary">Guardar Turma</button>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="header-actions">
+                <h2>Turmas Registadas</h2>
+            </div>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Turma</th>
+                        <th>Diretor de Turma</th>
+                        <th style="text-align: right;">Ações</th>
+                    </tr>
+                </thead>
+                <tbody id="lista-turmas"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <script src="js/config.js"></script>
+    <script>
+
+        window.onload = async () => {
+            const { data: { session } } = await _supabase.auth.getSession();
+            if (!session) {
+                window.location.href = 'index.html'; // Volta para a index onde está o login
+            } else {
+                inicializar(); // Carrega os dados da página normalmente
+            }
+        };
+
+        // Função para mostrar/esconder o formulário
+        function toggleForm() {
+            const form = document.getElementById('card-formulario');
+            const btn = document.getElementById('btn-toggle-form');
+
+            if (form.style.display === 'none' || form.style.display === '') {
+                form.style.display = 'block';
+                btn.style.display = 'none'; // Esconde o botão "+" enquanto edita
+            } else {
+                form.style.display = 'none';
+                btn.style.display = 'flex';
+                limparFormulario();
+            }
+        }
+
+        async function listarTurmas() {
+            const { data, error } = await _supabase.from('turmas').select('*').order('ano', { ascending: true }).order('turma');
+            const tbody = document.getElementById('lista-turmas');
+            tbody.innerHTML = '';
+            if (data) {
+                data.forEach(t => {
+                    tbody.innerHTML += `
+                            <tr>
+                                <td><strong>${t.ano}º ${t.turma}</strong></td>
+                                <td>${t.nome_dt || '---'}<span class="info-dt">${t.email_dt || ''}</span></td>
+                                <td style="text-align: right;">
+                                    <button onclick="editarTurma(${t.id_turma}, ${t.ano}, '${t.turma}', '${t.nome_dt}', '${t.email_dt}')" class="btn" style="padding: 5px 10px; font-size: 0.8rem; background: var(--bg); color: var(--primary);">Editar</button>
+                                    <button onclick="apagarTurma(${t.id_turma}, '${t.ano}º${t.turma}')" class="btn" style="padding: 5px 10px; font-size: 0.8rem; background: #fee2e2; color: var(--danger); margin-left: 5px;">Apagar</button>
+                                </td>
+                            </tr>`;
+                });
+            }
+        }
+
+        function limparFormulario() {
+            document.getElementById('id_turma').value = '';
+            document.getElementById('ano').value = '';
+            document.getElementById('turma').value = '';
+            document.getElementById('nome_dt').value = '';
+            document.getElementById('email_dt').value = '';
+            document.getElementById('form-title').innerText = "Nova Turma";
+        }
+
+        function editarTurma(id, ano, letra, nome, email) {
+            limparFormulario();
+            document.getElementById('id_turma').value = id;
+            document.getElementById('ano').value = ano;
+            document.getElementById('turma').value = letra;
+            document.getElementById('nome_dt').value = nome || '';
+            document.getElementById('email_dt').value = email ? email.replace('@agvv.edu.pt', '') : '';
+            document.getElementById('form-title').innerText = "Editar Turma";
+
+            // Abre o formulário se estiver fechado
+            const form = document.getElementById('card-formulario');
+            if (form.style.display === 'none' || form.style.display === '') {
+                toggleForm();
+            }
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        async function salvarTurma() {
+            const id = document.getElementById('id_aluno')?.value || document.getElementById('id_turma').value;
+            const anoVal = document.getElementById('ano').value;
+            const turmaVal = document.getElementById('turma').value;
+            let emailVal = document.getElementById('email_dt').value;
+            if (!anoVal || !turmaVal) return alert("Preencha ano e turma.");
+            if (emailVal !== "" && !emailVal.includes("@")) emailVal += "@agvv.edu.pt";
+
+            const dados = {
+                ano: parseInt(anoVal),
+                turma: turmaVal.toUpperCase(),
+                nome_dt: document.getElementById('nome_dt').value,
+                email_dt: emailVal
+            };
+
+            const res = id ? await _supabase.from('turmas').update(dados).eq('id_turma', id) : await _supabase.from('turmas').insert([dados]);
+
+            if (res.error) alert("Erro: " + res.error.message);
+            else {
+                toggleForm(); // Fecha o card após guardar
+                listarTurmas();
+            }
+        }
+
+        async function apagarTurma(id, nome) {
+            if (confirm(`Apagar ${nome}?`)) {
+                const { error } = await _supabase.from('turmas').delete().eq('id_turma', id);
+                if (error) alert("Erro: Turma com alunos associados.");
+                else listarTurmas();
+            }
+        }
+        window.onload = listarTurmas;
+    </script>
+</body>
+</html>

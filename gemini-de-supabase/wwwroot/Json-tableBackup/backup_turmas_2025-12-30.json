@@ -1,0 +1,93 @@
+[
+  {
+    "id_turma": 4,
+    "ano": "11",
+    "turma": "C",
+    "nome_dt": null,
+    "email_dt": null
+  },
+  {
+    "id_turma": 14,
+    "ano": "9",
+    "turma": "A",
+    "nome_dt": null,
+    "email_dt": null
+  },
+  {
+    "id_turma": 5,
+    "ano": "5",
+    "turma": "A",
+    "nome_dt": "Luísa Faria",
+    "email_dt": "luisa.faria@agvv.edu.pt"
+  },
+  {
+    "id_turma": 6,
+    "ano": "5",
+    "turma": "B",
+    "nome_dt": "Laura Gomes ",
+    "email_dt": "laura.gomes@agvv.edu.pt"
+  },
+  {
+    "id_turma": 7,
+    "ano": "6",
+    "turma": "A",
+    "nome_dt": "Sílvia Silveira ",
+    "email_dt": "silvia.silveira@agvv.edu.pt"
+  },
+  {
+    "id_turma": 8,
+    "ano": "6",
+    "turma": "B",
+    "nome_dt": "Teresa Sousa ",
+    "email_dt": "teresa.sousa@agvv.edu.pt"
+  },
+  {
+    "id_turma": 9,
+    "ano": "6",
+    "turma": "C",
+    "nome_dt": "Rosário Monteiro ",
+    "email_dt": "rosario.monteiro@agvv.edu.pt"
+  },
+  {
+    "id_turma": 10,
+    "ano": "7",
+    "turma": "A",
+    "nome_dt": "Isabel Maria Carvalho ",
+    "email_dt": " isabelmaria.carvalho@agvv.edu.pt"
+  },
+  {
+    "id_turma": 11,
+    "ano": "7",
+    "turma": "B",
+    "nome_dt": "Mónica Sousa ",
+    "email_dt": "monica.bahia@agvv.edu.pt"
+  },
+  {
+    "id_turma": 12,
+    "ano": "8",
+    "turma": "B",
+    "nome_dt": "Manuela Airosa ",
+    "email_dt": "manuela.goncalves@agvv.edu.pt"
+  },
+  {
+    "id_turma": 13,
+    "ano": "8",
+    "turma": "C",
+    "nome_dt": "Lúcia Fernandes ",
+    "email_dt": "lucia.fernandes@agvv.edu.pt"
+  },
+  {
+    "id_turma": 15,
+    "ano": "9",
+    "turma": "B",
+    "nome_dt": "Marta Chambel ",
+    "email_dt": "marta.chambel@agvv.edu.pt"
+  },
+  {
+    "id_turma": 16,
+    "ano": "9",
+    "turma": "D",
+    "nome_dt": "Paula Simões ",
+    "email_dt": "paula.simoes@agvv.edu.pt"
+  }
+]

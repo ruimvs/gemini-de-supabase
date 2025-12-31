@@ -1,0 +1,335 @@
+﻿<!DOCTYPE html>
+<html lang="pt">
+<head>
+    <meta charset="UTF-8">
+    <title>Formulário do Aluno</title>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.js"></script>
+    <style>
+        /* Ajuste específico para o layout do formulário em grelha */
+        .form-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 20px;
+        }
+
+        .form-group {
+            margin-bottom: 15px;
+        }
+
+            .form-group label {
+                display: block;
+                font-size: 0.85rem;
+                font-weight: 600;
+                margin-bottom: 5px;
+                color: var(--text-muted);
+            }
+
+        .full-width {
+            grid-column: 1 / -1;
+        }
+
+        .checkbox-group {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding-top: 30px;
+        }
+
+            .checkbox-group input {
+                width: auto;
+            }
+
+        /* Esconde o seletor original feio */
+        #foto-input {
+            width: 0.1px;
+            height: 0.1px;
+            opacity: 0;
+            overflow: hidden;
+            position: absolute;
+            z-index: -1;
+        }
+
+        /* Estiliza o label como o novo botão */
+        .foto-label {
+            display: inline-block;
+            padding: 10px 20px;
+            background-color: var(--bg);
+            color: var(--primary);
+            border: 1px solid var(--primary);
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 0.9rem;
+            transition: all 0.2s;
+        }
+
+            .foto-label:hover {
+                background-color: var(--primary);
+                color: white;
+            }
+    </style>
+</head>
+<body>
+    <nav class="container">
+        <a href="alunos.html" class="back-link">← Cancelar e Voltar</a>
+    </nav>
+
+    <div class="container">
+        <div class="card">
+            <h2 id="titulo-form" style="margin-bottom: 30px;">Novo Aluno</h2>
+
+            <div class="form-grid">
+                <input type="hidden" id="id_aluno">
+
+                <div class="full-width" style="text-align: center; padding: 20px; border: 1px dashed var(--border); border-radius: 12px; margin-bottom: 20px; background: #fcfcfd;">
+                    <div id="wrapper-cropper" style="display:none; margin-bottom: 20px;">
+                        <div style="max-height: 400px; overflow: hidden; background: #eee; border-radius: 8px;">
+                            <img id="image-to-crop" style="max-width: 100%;">
+                        </div>
+                        <div style="display: flex; gap: 10px; justify-content: center; margin-top: 15px;">
+                            <button type="button" class="btn" onclick="finalizarCorte()" style="background: #10b981; color: white;">Confirmar Corte ✅</button>
+                            <button type="button" class="btn" onclick="cancelarCorte()" style="background: #ef4444; color: white;">Cancelar</button>
+                        </div>
+                    </div>
+
+                    <img id="foto-preview" src="" style="width: 120px; height: 120px; border-radius: 12px; object-fit: cover; display: none; margin: 0 auto 15px; border: 3px solid white; box-shadow: var(--shadow);">
+                    <div id="foto-placeholder" style="width: 120px; height: 120px; border-radius: 12px; background: #eee; margin: 0 auto 15px; display: flex; align-items: center; justify-content: center; font-size: 40px; color: #aaa;">👤</div>
+
+                    <input type="file" id="foto-input" accept="image/*" onchange="iniciarCorte(event)">
+                    <label for="foto-input" class="foto-label">Escolher Foto</label>
+                </div>
+
+                <div class="form-group">
+                    <label>Nome Completo</label>
+                    <input type="text" id="nome" required placeholder="Ex: João Silva">
+                </div>
+
+                <div class="form-group">
+                    <label>Número</label>
+                    <input type="number" id="numero" step="1">
+                </div>
+
+                <div class="form-group">
+                    <label>Turma</label>
+                    <select id="id_turma"></select>
+                </div>
+
+                <div class="form-group">
+                    <label>Escalão</label>
+                    <select id="escalao">
+                        <option value="">Selecione o Escalão</option>
+                        <option value="Infantis A">Sub 10 - Inf A</option>
+                        <option value="Infantis B">Sub 12 - Inf B</option>
+                        <option value="Iniciados">Sub 14 - Iniciados</option>
+                        <option value="Juvenis">Sub 16 - Juvenis</option>
+                        <option value="Juniores">Sub 18 - Juniores</option>
+                        <option value="Seniores">Seniores</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label>Género</label>
+                    <select id="genero">
+                        <option value="true">Masculino</option>
+                        <option value="false">Feminino</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label>Data Nascimento</label>
+                    <input type="date" id="dn">
+                </div>
+
+                <div class="form-group">
+                    <label>Documento ID</label>
+                    <input type="text" id="doc_id">
+                </div>
+
+                <div class="form-group">
+                    <label>Telefone Aluno</label>
+                    <input type="tel" id="telefone">
+                </div>
+
+                <div class="form-group">
+                    <label>Telefone EE</label>
+                    <input type="tel" id="telefone_ee">
+                </div>
+
+                <div class="form-group checkbox-group">
+                    <input type="checkbox" id="whatsapp">
+                    <label for="whatsapp">Tem WhatsApp?</label>
+                </div>
+
+                <div class="form-group">
+                    <label for="dorsal">Dorsal</label>
+                    <input type="number" id="dorsal" name="dorsal" placeholder="Número do Dorsal (Ex: 102)">
+                </div>
+
+                <div class="form-group checkbox-group">
+                    <input type="checkbox" id="protocolo">
+                    <label for="protocolo">Protocolo?</label>
+                </div>
+
+                <div class="form-group">
+                    <label>Escola Protocolo</label>
+                    <input type="text" id="escola_protocolo" placeholder="Nome da escola">
+                </div>
+
+                <div class="full-width" style="margin-top: 30px;">
+                    <button onclick="salvar()" class="btn btn-primary" style="width: 100%; justify-content: center; height: 50px; font-size: 1.1rem;">
+                        Guardar Alterações
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="js/config.js"></script>
+    <script>
+        const params = new URLSearchParams(window.location.search);
+        const alunoId = params.get('id');
+        let cropper = null;
+        let fotoFinalBlob = null; // Guardará a imagem cortada para o upload
+
+        function iniciarCorte(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = () => {
+                const image = document.getElementById('image-to-crop');
+                image.src = reader.result;
+
+                // Mostrar o editor e esconder a pré-visualização antiga
+                document.getElementById('wrapper-cropper').style.display = 'block';
+                document.getElementById('foto-preview').style.display = 'none';
+                document.getElementById('foto-placeholder').style.display = 'none';
+
+                if (cropper) cropper.destroy();
+                cropper = new Cropper(image, {
+                    aspectRatio: 1, // Força um quadrado perfeito
+                    viewMode: 1,
+                    autoCropArea: 1
+                });
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function finalizarCorte() {
+            if (!cropper) return;
+
+            // Gera o canvas com o tamanho final desejado (ex: 400x400)
+            const canvas = cropper.getCroppedCanvas({ width: 400, height: 400 });
+
+            canvas.toBlob((blob) => {
+                fotoFinalBlob = blob;
+                const img = document.getElementById('foto-preview');
+                img.src = URL.createObjectURL(blob);
+                img.style.display = 'block';
+
+                document.getElementById('wrapper-cropper').style.display = 'none';
+                if (cropper) {
+                    cropper.destroy();
+                    cropper = null;
+                }
+            }, 'image/jpeg', 0.8);
+        }
+
+        function cancelarCorte() {
+            document.getElementById('wrapper-cropper').style.display = 'none';
+            document.getElementById('foto-input').value = '';
+            if (cropper) {
+                cropper.destroy();
+                cropper = null;
+            }
+            // Se já havia uma foto, mostra-a de volta
+            const img = document.getElementById('foto-preview');
+            if (img.src) img.style.display = 'block';
+            else document.getElementById('foto-placeholder').style.display = 'flex';
+        }
+
+        async function inicializar() {
+            const { data: turmas } = await _supabase.from('turmas').select('*');
+            const select = document.getElementById('id_turma');
+            select.innerHTML = '<option value="">Escolha a Turma</option>';
+            turmas.forEach(t => select.innerHTML += `<option value="${t.id_turma}">${t.ano}º ${t.turma}</option>`);
+
+            if (alunoId) {
+                document.getElementById('titulo-form').innerText = "Editar Aluno";
+                const { data: a } = await _supabase.from('alunos').select('*').eq('id_aluno', alunoId).single();
+                if (a) {
+                    document.getElementById('id_aluno').value = a.id_aluno;
+                    document.getElementById('nome').value = a.nome;
+                    document.getElementById('numero').value = a.numero;
+                    document.getElementById('id_turma').value = a.id_turma;
+                    document.getElementById('escalao').value = a.escalao;
+                    document.getElementById('genero').value = a.genero !== null ? String(a.genero) : "true";
+                    document.getElementById('dn').value = a.dn;
+                    document.getElementById('doc_id').value = a.doc_id || '';
+                    document.getElementById('telefone').value = a.telefone || '';
+                    document.getElementById('telefone_ee').value = a.telefone_ee || '';
+                    document.getElementById('whatsapp').checked = a.whatsapp || false;
+                    document.getElementById('dorsal').value = a.dorsal || '';
+                    document.getElementById('protocolo').checked = a.protocolo || false;
+                    document.getElementById('escola_protocolo').value = a.escola_protocolo || '';
+
+                    if (a.foto) {
+                        const img = document.getElementById('foto-preview');
+                        img.src = a.foto;
+                        img.style.display = 'block';
+                        document.getElementById('foto-placeholder').style.display = 'none';
+                    }
+                }
+            }
+        }
+
+        async function salvar() {
+            const id = document.getElementById('id_aluno').value;
+            let fotoUrl = null;
+
+            // USAR O BLOB CORTADO SE EXISTIR
+            if (fotoFinalBlob) {
+                const name = `foto_${Date.now()}.jpg`;
+                const { data, error: uploadError } = await _supabase.storage
+                    .from('fotos-alunos')
+                    .upload(`public/${name}`, fotoFinalBlob, { contentType: 'image/jpeg' });
+
+                if (data) {
+                    fotoUrl = _supabase.storage.from('fotos-alunos').getPublicUrl(`public/${name}`).data.publicUrl;
+                }
+            }
+
+            const dados = {
+                nome: document.getElementById('nome').value,
+                numero: parseInt(document.getElementById('numero').value) || null,
+                id_turma: parseInt(document.getElementById('id_turma').value) || null,
+                escalao: document.getElementById('escalao').value,
+                genero: document.getElementById('genero').value === "true",
+                dn: document.getElementById('dn').value,
+                doc_id: document.getElementById('doc_id').value,
+                telefone: document.getElementById('telefone').value,
+                telefone_ee: document.getElementById('telefone_ee').value,
+                whatsapp: document.getElementById('whatsapp').checked,
+                dorsal: document.getElementById('dorsal').value,
+                protocolo: document.getElementById('protocolo').checked,
+                escola_protocolo: document.getElementById('escola_protocolo').value
+            };
+
+            if (fotoUrl) dados.foto = fotoUrl;
+
+            const res = id
+                ? await _supabase.from('alunos').update(dados).eq('id_aluno', id)
+                : await _supabase.from('alunos').insert([dados]);
+
+            if (res.error) alert("Erro: " + res.error.message);
+            else window.location.href = 'alunos.html';
+        }
+
+
+        window.onload = inicializar;
+    </script>
+</body>
+</html>

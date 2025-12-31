@@ -1,0 +1,657 @@
+﻿<!DOCTYPE html>
+<html lang="pt">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title id="form-title">Presenças nos Treinos | BTT</title>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <link rel="stylesheet" href="style.css">
+    <style>
+        .top-form-container {
+            display: none; /* Escondido por padrão */
+            margin-bottom: 24px;
+        }
+
+        .aluno-presenca {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 12px 20px;
+            border-bottom: 1px solid var(--border);
+            transition: background 0.2s;
+        }
+
+            .aluno-presenca:hover {
+                background-color: #f8fafc;
+            }
+
+        .aluno-info {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+
+        /* Estilo para os Switches */
+        .switch {
+            position: relative;
+            display: inline-block;
+            width: 44px;
+            height: 24px;
+        }
+
+            .switch input {
+                opacity: 0;
+                width: 0;
+                height: 0;
+            }
+
+        .slider {
+            position: absolute;
+            cursor: pointer;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: #ccc;
+            transition: .4s;
+            border-radius: 24px;
+        }
+
+            .slider:before {
+                position: absolute;
+                content: "";
+                height: 18px;
+                width: 18px;
+                left: 3px;
+                bottom: 3px;
+                background-color: white;
+                transition: .4s;
+                border-radius: 50%;
+            }
+
+        input:checked + .slider {
+            background-color: var(--success);
+        }
+
+            input:checked + .slider:before {
+                transform: translateX(20px);
+            }
+
+        .header-treinos {
+            display: flex;
+            gap: 20px;
+            align-items: flex-end;
+            background: #fff;
+            padding: 20px;
+            border-radius: 12px;
+            margin-bottom: 20px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+        }
+
+        /* ESTILO DO CONTADOR */
+        .stats-badge {
+            margin-left: auto;
+            background: #f1f5f9;
+            padding: 6px 12px;
+            border-radius: 20px;
+            font-weight: 700;
+            color: var(--primary);
+            border: 1px solid #e2e8f0;
+        }
+        .avatar {
+            width: 48px;
+            height: 48px;
+            border-radius: 8px;
+            object-fit: cover;
+            background: #eee;
+        }
+
+        .btn:disabled {
+            background-color: #ccc; /* Cor cinzenta */
+            cursor: not-allowed; /* Muda o rato para um símbolo de proibido */
+            opacity: 0.6; /* Fica mais transparente */
+        }
+        .filters-grid {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 30px;
+            background: #f8fafc;
+            padding: 20px;
+            border-radius: 8px;
+            margin: 20px 0;
+            border: 1px solid var(--border);
+        }
+
+        .filter-group {
+            flex: 1;
+            min-width: 250px;
+        }
+
+        .filter-title {
+            margin: 0 0 12px 0;
+            font-size: 0.9rem;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: var(--primary);
+            border-bottom: 1px solid #e2e8f0;
+            padding-bottom: 5px;
+        }
+
+        .filter-controls {
+            display: flex;
+            gap: 15px;
+            flex-wrap: wrap;
+        }
+
+            .filter-controls > div {
+                flex: 1;
+                min-width: 120px;
+            }
+
+            .filter-controls label {
+                display: block;
+                margin-bottom: 5px;
+                font-weight: 600;
+                font-size: 0.85rem;
+            }
+    </style>
+</head>
+
+
+
+<body>
+
+    <nav class="container">
+        <a href="index.html" class="back-link">← Menu Principal</a>
+        <button onclick="toggleForm()" class="btn btn-primary" id="btn-novo-treino">+ Novo Treino</button>
+    </nav>
+
+
+
+    <div class="container">
+        <div id="card-formulario" class="card top-form-container">
+            <h2 id="box_title" style="margin-bottom: 20px;">Registar Novo Treino</h2>
+            <div style="display: grid; grid-template-columns: 1fr 2fr auto; gap: 20px; align-items: flex-end;">
+                <input type="hidden" id="edit-id-treino">
+                <div>
+                    <label>Data</label>
+                    <input type="date" id="data_treino">
+                </div>
+                <div>
+                    <label>Descrição</label>
+                    <input type="text" id="descricao_treino" placeholder="Ex: Treino Técnico">
+                </div>
+                <div style="display: flex; gap: 10px;">
+                    <button onclick="toggleForm()" class="btn" style="background: #eee;">Cancelar</button>
+                    <button onclick="criarTreino()" class="btn btn-primary" id="btn-guardar-treino">Guardar Treino</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="header-treinos">
+            <div style="flex: 1; display: flex; gap: 15px; align-items: flex-start;">
+
+                <div style="flex: 1; display: flex; flex-direction: column; gap: 5px;">
+                    <label style="display:block; font-weight:600; font-size: 0.85rem; color: var(--text-muted);">Selecionar Treino</label>
+
+                    <div style="display: flex; gap: 10px; align-items: center;">
+                        <select id="select-treino" onchange="carregarListaPresencas()" style="flex: 1; height: 42px;">
+                            <option value="">A carregar treinos...</option>
+                        </select>
+
+                        <button id="btn-editar" onclick="prepararEdicao()" class="btn" style="background: var(--warning); color: white; height: 42px; padding: 0 15px;">Editar ✏️</button>
+                        <button id="btn-eliminar" ; onclick="eliminarTreino()" class="btn" style="background: var(--danger); color: white; height: 42px; padding: 0 15px;">Eliminar 🗑️</button>
+                    </div>
+
+                    <label id="label_descricao_treino" style="font-size: 0.6rem; color: var(--text-main); font-weight: 400; margin-top: 2px; margin-left: 20px;">
+                        Descrição
+                    </label>
+                </div>
+            </div>
+
+            <div id="contagem-stats" class="stats-badge" style="align-self: flex-start; margin-top: 35px;">
+                Presenças: <span id="num-presentes">0</span> / <span id="total-alunos">0</span>
+            </div>
+        </div>
+
+        <div class="filters-grid">
+            <div class="filter-group">
+                <h4 class="filter-title">Filtros</h4>
+                <div class="filter-controls">
+                    <div>
+                        <label>Turma</label>
+                        <select id="filter-turma" onchange="carregarListaPresencas()">
+                            <option value="">Todas</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label>Escalão</label>
+                        <select id="filter-escalao" onchange="carregarListaPresencas()">
+                            <option value="">Todos</option>
+                            <option value="Infantis A">Sub 10 - Inf A</option>
+                            <option value="Infantis B">Sub 11 - Inf B</option>
+                            <option value="Iniciados">Sub 13 - Iniciados</option>
+                            <option value="Infantis">Infantis</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+
+            <div class="filter-group">
+                <h4 class="filter-title">Ordenar</h4>
+                <div class="filter-controls">
+                    <div>
+                        <label>Critério</label>
+                        <select id="order-by" onchange="carregarListaPresencas()">
+                            <option value="nome">Nome (A-Z)</option>
+                            <option value="numero">Número</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card" id="card-presencas" style="display: none; padding: 0; overflow: hidden;">
+            <div style="padding: 20px; background: #f8fafc; border-bottom: 1px solid var(--border);">
+                <h3>Lista de Atletas</h3>
+            </div>
+            <div id="lista-presencas">
+            </div>
+        </div>
+    </div>
+
+    <script src="js/config.js"></script>
+    <script>
+
+        window.onload = async () => {
+            const { data: { session } } = await _supabase.auth.getSession();
+            if (!session) {
+                window.location.href = 'index.html'; // Volta para a index onde está o login
+            } else {
+                inicializar(); // Carrega os dados da página normalmente
+            }
+        };
+
+
+        // Função para alternar visibilidade do formulário
+        function toggleForm() {
+            const form = document.getElementById('card-formulario');
+            const btnNovo = document.getElementById('btn-novo-treino');
+            const btnEdit = document.getElementById('btn-editar');
+            const btnElim = document.getElementById('btn-eliminar');
+
+            if (form.style.display === 'none' || form.style.display === '') {
+                form.style.display = 'block';
+                btnNovo.style.display = 'none';
+                btnEdit.disabled = true;
+                btnElim.disabled = true;
+            } else {
+                form.style.display = 'none';
+                btnNovo.style.display = 'flex';
+                btnNovo.disabled = false;
+                btnEdit.disabled = false;
+                btnElim.disabled = false;
+            }
+        }
+
+        // Lógica de Formatação de Data Robusta
+        function formatarDataTreino(dataOriginal) {
+            try {
+                if (!dataOriginal) return "Sem data";
+
+                // Extrai apenas os números (Ano, Mês, Dia) independentemente do formato (ISO ou simples)
+                const partes = dataOriginal.match(/\d+/g);
+                if (!partes || partes.length < 3) return "Data Inválida";
+
+                const ano = parseInt(partes[0]);
+                const mes = parseInt(partes[1]) - 1;
+                const dia = parseInt(partes[2]);
+
+                const data = new Date(ano, mes, dia);
+
+                // "12 dez"
+                let diaMes = data.toLocaleDateString('pt-PT', { day: '2-digit', month: 'short' });
+                diaMes = diaMes.replace('.', '').toLowerCase();
+
+                // "Domingo"
+                let diaSemana = data.toLocaleDateString('pt-PT', { weekday: 'long' });
+                diaSemana = diaSemana.charAt(0).toUpperCase() + diaSemana.slice(1);
+
+                return `${diaMes} (${diaSemana})`;
+            } catch (e) {
+                console.error("Erro na formatação:", e);
+                return "Erro Data";
+            }
+        }
+
+        async function carregarTreinos() {
+            const { data: treinos, error } = await _supabase
+                .from('treinos')
+                .select('*')
+                .order('data_treino', { ascending: false });
+
+            const select = document.getElementById('select-treino');
+            select.innerHTML = '<option value="">Escolha um treino...</option>';
+
+            if (treinos) {
+                treinos.forEach(t => {
+                    const opt = document.createElement('option');
+                    opt.value = t.id_treino;
+                    opt.dataset.data = t.data_treino;
+                    opt.dataset.desc = t.descricao_treino || '';
+                    opt.textContent = `${formatarDataTreino(t.data_treino)}`;
+                    select.appendChild(opt);
+                });
+
+                if (treinos.length > 0) {
+                    select.value = treinos[0].id_treino;
+
+                    carregarListaPresencas();
+                }
+
+            }
+        }
+
+        async function criarTreino() {
+            const id = document.getElementById('edit-id-treino').value;
+            const dataVal = document.getElementById('data_treino').value;
+            const descVal = document.getElementById('descricao_treino').value;
+
+            if (id) {
+                // Se tem ID, faz UPDATE
+                const dados = { data_treino: dataVal, descricao_treino: descVal };
+                const { data: update, error } = await _supabase.from('treinos').update(dados).eq('id_treino', id);
+
+                if (error) {
+                    alert("Erro ao editar: " + error.message);
+                } else {
+                    await carregarTreinos();
+                    const select = document.getElementById('select-treino');
+                    select.value = id;
+
+                    toggleForm();
+                    carregarListaPresencas();
+                }
+            }
+            else {
+                if (!dataVal) return alert("Selecione a data!");
+
+                // 1. Verificar se já existe um treino nesta data
+                const { data: treinosExistentes, error: errorBusca } = await _supabase
+                    .from('treinos')
+                    .select('id_treino')
+                    .eq('data_treino', dataVal);
+
+                if (errorBusca) {
+                    console.error("Erro ao validar data:", errorBusca);
+                } else if (treinosExistentes && treinosExistentes.length > 0) {
+                    // 2. Se encontrar resultados, avisa o utilizador e para a função
+                    return alert("Aviso: Já existe um treino registado para esta data: " + formatarDataTreino(dataVal) + "." + "\nTreino não inserido.");
+                }
+
+                const { data: novo, error } = await _supabase
+                    .from('treinos')
+                    .insert([{ data_treino: dataVal, descricao_treino: descVal }])
+                    .select()
+                    .single();
+
+                if (error) {
+                    alert("Erro ao criar: " + error.message);
+                } else {
+                    await carregarTreinos();
+                    const select = document.getElementById('select-treino');
+                    select.value = novo.id_treino;
+
+                    toggleForm();
+                    carregarListaPresencas();
+                }
+            }
+
+            document.getElementById('btn-novo-treino').disabled = false;
+            document.getElementById('btn-eliminar').disabled = false;
+   }
+
+        async function carregarListaPresencas() {
+            const idTreino = document.getElementById('select-treino').value;
+            if (!idTreino) return;
+
+            // Obter valores dos filtros
+            const turma = document.getElementById('filter-turma').value;
+            const escalao = document.getElementById('filter-escalao').value;
+            const ordem = document.getElementById('order-by').value;
+
+            // 1. Obter Alunos com Filtros
+            let queryAlunos = _supabase.from('alunos').select('*, turmas(ano, turma)');
+
+            if (turma) queryAlunos = queryAlunos.eq('id_turma', turma);
+            if (escalao) queryAlunos = queryAlunos.eq('escalao', escalao);
+
+            const { data: alunos } = await queryAlunos.order(ordem);
+
+            // 2. Obter Presenças do treino atual
+            const { data: presencas } = await _supabase
+                .from('treinos_aluno')
+                .select('*')
+                .eq('id_treino', idTreino);
+
+            const cardPresencas = document.getElementById('card-presencas');
+            const labelDesc = document.getElementById('label_descricao_treino');
+            if (!idTreino) { cardPresencas.style.display = 'none'; return; }
+
+            const select = document.getElementById('select-treino');
+            const option = select.options[select.selectedIndex];
+            if (option && option.dataset.desc) {
+                labelDesc.innerText = option.dataset.desc;
+            } else {
+                labelDesc.innerText = "(Sem descrição inserida)";
+            }
+
+            document.getElementById('contagem-stats').style.display = 'block';
+            cardPresencas.style.display = 'block';
+
+            const [resAlunos, resPresencas] = await Promise.all([
+                _supabase.from('alunos').select('*, turmas(ano, turma)').order('nome'),
+                _supabase.from('treinos_aluno').select('id_aluno').eq('id_treino', idTreino)
+            ]);
+
+            // ATUALIZAÇÃO DOS NÚMEROS DO CONTADOR
+            document.getElementById('total-alunos').innerText = resAlunos.data.length;
+            document.getElementById('num-presentes').innerText = resPresencas.data ? resPresencas.data.length : 0;
+
+            const presencasIds = new Set(resPresencas.data ? resPresencas.data.map(p => p.id_aluno) : []);
+            const lista = document.getElementById('lista-presencas');
+            lista.innerHTML = '';
+
+            resAlunos.data.forEach(aluno => {
+                const isPresente = presencasIds.has(aluno.id_aluno);
+                const foto = aluno.foto || `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(aluno.nome)}`;
+                const turmaInfo = aluno.turmas ? `${aluno.turmas.ano}º${aluno.turmas.turma}` : '---';
+
+                lista.innerHTML += `
+                        <div class="aluno-presenca">
+                            <div class="aluno-info">
+                                <img src="${foto}" class="avatar">
+                                <div>
+                                    <strong style="display:block;">${aluno.nome}</strong>
+                                    <small style="color:var(--text-muted);">${turmaInfo}</small>
+                                </div>
+                            </div>
+                            <label class="switch">
+                                <input type="checkbox" ${isPresente ? 'checked' : ''}
+                                       onchange="togglePresenca(${aluno.id_aluno}, ${idTreino}, this.checked)">
+                                <span class="slider"></span>
+                            </label>
+                        </div>`;
+            });
+        }
+
+        async function togglePresenca(idAluno, idTreino, checked) {
+            // ATUALIZAÇÃO DINÂMICA DO CONTADOR
+            const span = document.getElementById('num-presentes');
+            let valor = parseInt(span.innerText);
+
+            if (checked) {
+                await _supabase.from('treinos_aluno').insert([{ id_aluno: idAluno, id_treino: idTreino }]);
+                span.innerText = valor + 1;
+            } else {
+                await _supabase.from('treinos_aluno').delete().eq('id_aluno', idAluno).eq('id_treino', idTreino);
+                span.innerText = valor - 1;
+            }
+        }
+
+        async function eliminarTreino() {
+            const select = document.getElementById('select-treino');
+            const idTreino = select.value;
+
+            // Obtém o texto da opção selecionada (ex: "23/12/2025 - Treino Técnico")
+            const textoSelecionado = select.options[select.selectedIndex].text;
+
+            if (!idTreino) {
+                alert("Por favor, selecione um treino para eliminar.");
+                return;
+            }
+
+            // Personalização da mensagem com o texto da data/treino
+            if (confirm(`Tem a certeza que deseja eliminar o treino ${textoSelecionado}?`)) {
+
+                const { error } = await _supabase
+                    .from('treinos')
+                    .delete()
+                    .eq('id_treino', idTreino);
+
+                if (error) {
+                    alert("Erro ao eliminar treino: " + error.message);
+                } else {
+                    alert("Treino eliminado com sucesso!");
+                    carregarTreinos();
+                    document.getElementById('card-presencas').style.display = 'none';
+                    document.getElementById('contagem-stats').style.display = 'none';
+                }
+            }
+        }
+
+        function prepararEdicao() {
+            const select = document.getElementById('select-treino');
+            if (!select || !select.value) {
+                alert("Por favor, selecione um treino primeiro.");
+                return;
+            }
+
+            const option = select.options[select.selectedIndex];
+            console.log(option.dataset);
+
+            // 1. Mudar o aspeto do formulário
+            document.getElementById('box_title').textContent = "Editar treino";
+            document.getElementById('card-formulario').style.display = 'block';
+            document.getElementById('btn-novo-treino').disabled = true;
+            document.getElementById('btn-eliminar').disabled = true;
+
+            // 2. Preencher o formulário com os dados da option
+            const id = select.value;
+            if (id) document.getElementById('edit-id-treino').value = id;
+            // O .split('T')[0] pega apenas na parte '2025-12-21' e ignora o resto
+            const dataVal = option.dataset.data.split('T')[0];
+            if (dataVal) document.getElementById('data_treino').value = dataVal;
+            const descVal = option.dataset.desc;
+            if (descVal) document.getElementById('descricao_treino').value = descVal;
+
+            // 3. TERCEIRO: Garantir que o utilizador vê o formulário
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        async function carregarListaPresencas() {
+            const idTreino = document.getElementById('select-treino').value;
+            const cardPresencas = document.getElementById('card-presencas');
+            const labelDesc = document.getElementById('label_descricao_treino');
+
+            if (!idTreino) {
+                cardPresencas.style.display = 'none';
+                return;
+            }
+
+            // 1. LER OS VALORES DOS FILTROS
+            const turma = document.getElementById('filter-turma').value;
+            const escalao = document.getElementById('filter-escalao').value;
+            const ordem = document.getElementById('order-by').value;
+
+            const select = document.getElementById('select-treino');
+            const option = select.options[select.selectedIndex];
+            labelDesc.innerText = (option && option.dataset.desc) ? option.dataset.desc : "(Sem descrição inserida)";
+
+            document.getElementById('contagem-stats').style.display = 'block';
+            cardPresencas.style.display = 'block';
+
+            // 2. CONSTRUIR A QUERY DE ALUNOS COM FILTROS
+            let queryAlunos = _supabase.from('alunos').select('*, turmas(ano, turma)');
+
+            if (turma) queryAlunos = queryAlunos.eq('id_turma', turma);
+            if (escalao) queryAlunos = queryAlunos.eq('escalao', escalao);
+
+            // Executar as consultas
+            const [resAlunos, resPresencas] = await Promise.all([
+                queryAlunos.order(ordem),
+                _supabase.from('treinos_aluno').select('id_aluno').eq('id_treino', idTreino)
+            ]);
+
+            if (resAlunos.error) {
+                console.error("Erro ao carregar alunos:", resAlunos.error);
+                return;
+            }
+
+            // Atualizar contadores
+            document.getElementById('total-alunos').innerText = resAlunos.data.length;
+            document.getElementById('num-presentes').innerText = resPresencas.data ? resPresencas.data.length : 0;
+
+            const presencasIds = new Set(resPresencas.data ? resPresencas.data.map(p => p.id_aluno) : []);
+            const lista = document.getElementById('lista-presencas');
+            lista.innerHTML = '';
+
+            // Renderizar a lista filtrada
+            resAlunos.data.forEach(aluno => {
+                const isPresente = presencasIds.has(aluno.id_aluno);
+                // Correção do placeholder para evitar erro ERR_NAME_NOT_RESOLVED
+                const foto = aluno.foto || `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(aluno.nome)}`;
+                const turmaInfo = aluno.turmas ? `${aluno.turmas.ano}º${aluno.turmas.turma}` : '---';
+
+                lista.innerHTML += `
+                <div class="aluno-presenca">
+                    <div class="aluno-info">
+                        <img src="${foto}" class="avatar">
+                        <div>
+                            <strong style="display:block;">${aluno.nome}</strong>
+                            <small style="color:var(--text-muted);">${turmaInfo}</small>
+                        </div>
+                    </div>
+                    <label class="switch">
+                        <input type="checkbox" ${isPresente ? 'checked' : ''}
+                               onchange="togglePresenca(${aluno.id_aluno}, ${idTreino}, this.checked)">
+                        <span class="slider"></span>
+                    </label>
+                </div>`;
+            });
+        }
+
+        // Função para carregar as turmas no select de filtro
+        async function carregarTurmasFiltro() {
+            const { data } = await _supabase.from('turmas').select('*').order('ano');
+            const select = document.getElementById('filter-turma');
+            if (data && select) {
+                select.innerHTML = '<option value="">Todas</option>';
+                data.forEach(t => {
+                    const option = document.createElement('option');
+                    option.value = t.id_turma;
+                    option.textContent = `${t.ano}º${t.turma}`;
+                    select.appendChild(option);
+                });
+            }
+        }
+
+        // Atualizar o window.onload
+        window.onload = () => {
+            carregarTreinos();
+            carregarTurmasFiltro();
+        };
+
+    </script>
+</body>
+</html>

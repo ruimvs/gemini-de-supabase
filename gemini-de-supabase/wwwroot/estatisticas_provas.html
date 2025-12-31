@@ -1,0 +1,217 @@
+﻿<!DOCTYPE html>
+<html lang="pt">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Estatísticas da Prova</title>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <link rel="stylesheet" href="style.css">
+    <style>
+        .info-prova-banner {
+            background: #f1f5f9;
+            padding: 20px;
+            border-radius: 12px;
+            margin-bottom: 25px;
+            border-left: 5px solid #2563eb;
+        }
+
+            .info-prova-banner h2 {
+                margin: 0;
+                color: #1e293b;
+            }
+
+            .info-prova-banner p {
+                margin: 5px 0 0;
+                color: #64748b;
+                font-size: 1.1rem;
+            }
+
+        .group-card {
+            background: white;
+            padding: 20px;
+            border-radius: 12px;
+            border: 1px solid #e2e8f0;
+            margin-bottom: 25px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+        }
+
+        .group-header {
+            border-bottom: 2px solid #f8fafc;
+            padding-bottom: 10px;
+            margin-bottom: 15px;
+            color: #1e293b;
+        }
+
+        .summary-box {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+            margin-top: 20px;
+            background: #f8fafc;
+            padding: 15px;
+            border-radius: 8px;
+            border: 1px solid #f1f5f9;
+        }
+
+        .score-item {
+            text-align: center;
+        }
+
+        .score-label {
+            display: block;
+            font-size: 0.85rem;
+            color: #64748b;
+            margin-bottom: 5px;
+        }
+
+        .score-value {
+            font-size: 1.4rem;
+            font-weight: bold;
+            color: #2563eb;
+        }
+
+        .score-top3 {
+            color: #10b981;
+        }
+
+        .badge-count {
+            background: #e2e8f0;
+            color: #475569;
+            padding: 2px 8px;
+            border-radius: 12px;
+            font-size: 0.8rem;
+            margin-left: 10px;
+        }
+    </style>
+</head>
+<body>
+    <nav>
+        <a href="provas.html" class="back-link">← Voltar à Lista de Provas</a>
+    </nav>
+
+    <div class="table-container">
+        <div id="banner-prova" class="info-prova-banner">
+            <h2 id="nome-prova-display">Estatísticas da Prova</h2>
+            <p id="detalhes-prova-display">A carregar detalhes...</p>
+        </div>
+
+        <div id="container-estatisticas">
+            <p style="text-align:center; padding:50px;">A processar dados da prova...</p>
+        </div>
+    </div>
+
+    <script src="js/config.js"></script>
+    <script>
+        async function carregarEstatisticas() {
+            // 1. Obter ID da prova via URL
+            const urlParams = new URLSearchParams(window.location.search);
+            const idProva = urlParams.get('id');
+
+            if (!idProva) {
+                document.getElementById('container-estatisticas').innerHTML = `
+                        <div style="text-align:center; padding:50px; color:#ef4444;">
+                            <h3>⚠️ Erro: Nenhuma prova selecionada.</h3>
+                            <p>Por favor, volte à página anterior e selecione uma prova.</p>
+                        </div>`;
+                return;
+            }
+
+            // 2. Procurar dados no Supabase (nomes de tabelas em minúsculas)
+            const [resProva, resResultados, resAlunos] = await Promise.all([
+                _supabase.from('provas').select('*').eq('id_prova', idProva).single(),
+                _supabase.from('provas_aluno').select('*').eq('id_prova', idProva),
+                _supabase.from('alunos').select('id_aluno, nome, escalao, genero')
+            ]);
+
+            if (resProva.error || !resProva.data) {
+                document.getElementById('container-estatisticas').innerHTML = "Prova não encontrada.";
+                return;
+            }
+
+            // Atualizar cabeçalho com info da prova
+            const prova = resProva.data;
+            document.getElementById('nome-prova-display').innerText = prova.local;
+            document.getElementById('detalhes-prova-display').innerText = `Data: ${prova.data}`;
+
+            // 3. Agrupar Resultados por Escalão e Género
+            const grupos = {};
+
+            resResultados.data.forEach(resultado => {
+                const aluno = resAlunos.data.find(a => a.id_aluno === resultado.id_aluno);
+                if (aluno) {
+                    const generoTexto = aluno.genero === true ? "Masc" : "Fem";
+                    const chaveGrupo = `${aluno.escalao || 'Sem Escalão'} - ${generoTexto}`;
+
+                    if (!grupos[chaveGrupo]) grupos[chaveGrupo] = [];
+
+                    grupos[chaveGrupo].push({
+                        nome: aluno.nome,
+                        classificacao: resultado.classificacao || '---',
+                        pontos: resultado.pontos || 0
+                    });
+                }
+            });
+
+            // 4. Gerar HTML dos cartões de escalão
+            const container = document.getElementById('container-estatisticas');
+            container.innerHTML = "";
+
+            const nomesGrupos = Object.keys(grupos).sort();
+
+            if (nomesGrupos.length === 0) {
+                container.innerHTML = "<p style='text-align:center;'>Nenhum resultado registado para esta prova.</p>";
+                return;
+            }
+
+            nomesGrupos.forEach(nome => {
+                const alunos = grupos[nome];
+                // Ordenar por pontos descendente para o Top 3
+                alunos.sort((a, b) => b.pontos - a.pontos);
+
+                const somaTotal = alunos.reduce((acc, a) => acc + a.pontos, 0);
+                const somaTop3 = alunos.slice(0, 3).reduce((acc, a) => acc + a.pontos, 0);
+
+                let linhasTabela = alunos.map(a => `
+                        <tr>
+                            <td><strong>${a.nome}</strong></td>
+                            <td style="text-align:center">${a.classificacao}º</td>
+                            <td style="text-align:right">${a.pontos} pts</td>
+                        </tr>
+                    `).join('');
+
+                container.innerHTML += `
+                        <div class="group-card">
+                            <div class="group-header">
+                                <h3 style="margin:0">${nome} <span class="badge-count">${alunos.length}</span></h3>
+                            </div>
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th>Aluno</th>
+                                        <th style="text-align:center">Classif.</th>
+                                        <th style="text-align:right">Pontos</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    ${linhasTabela}
+                                </tbody>
+                            </table>
+                            <div class="summary-box">
+                                <div class="score-item">
+                                    <span class="score-label">Soma de Todos</span>
+                                    <span class="score-value">${somaTotal}</span>
+                                </div>
+                                <div class="score-item">
+                                    <span class="score-label">Soma dos 3 Melhores</span>
+                                    <span class="score-value score-top3">${somaTop3}</span>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+            });
+        }
+
+        window.onload = carregarEstatisticas;
+    </script>
+</body>
+</html>

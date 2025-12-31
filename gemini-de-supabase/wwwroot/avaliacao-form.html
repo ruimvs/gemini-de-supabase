@@ -1,0 +1,717 @@
+﻿<!DOCTYPE html>
+<html lang="pt">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Avaliação de Alunos | BTT</title>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="js/config.js"></script>
+    <link rel="stylesheet" href="style.css">
+    <style>
+        .filters-grid {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 30px;
+            background: #f8fafc;
+            padding: 20px;
+            border-radius: 8px;
+            margin: 20px 0;
+            border: 1px solid var(--border);
+        }
+
+        .filter-group {
+            flex: 1;
+            min-width: 200px;
+        }
+
+        .filter-title {
+            margin: 0 0 12px 0;
+            font-size: 0.9rem;
+            text-transform: uppercase;
+            color: var(--primary);
+            border-bottom: 1px solid #e2e8f0;
+            padding-bottom: 5px;
+        }
+
+        .filter-controls {
+            display: flex;
+            gap: 15px;
+            flex-wrap: wrap;
+        }
+
+            .filter-controls > div {
+                flex: 1;
+            }
+
+        .aluno-row {
+            display: grid;
+            grid-template-columns: 0.5fr 2fr 1fr 1fr 1fr 1fr 1fr 0.5fr;
+            gap: 10px;
+            align-items: center;
+            padding: 12px;
+            border-bottom: 1px solid var(--border);
+            text-align: center;
+        }
+
+        .header-labels {
+            font-weight: bold;
+            background: #f1f5f9;
+            position: sticky;
+            top: 0;
+        }
+
+        .aluno-info {
+            text-align: left; /* Mantém o nome do aluno alinhado à esquerda */
+        }
+
+        /* Ajuste para dispositivos móveis para não amontoar as estrelas */
+        @media (max-width: 900px) {
+            .aluno-row {
+                grid-template-columns: 1fr 1fr 1fr;
+                font-size: 0.8rem;
+            }
+        }
+
+        .avatar {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            object-fit: cover;
+        }
+
+        .input-aval {
+            width: 100%;
+            padding: 6px;
+            border: 1px solid #cbd5e1;
+            border-radius: 4px;
+            font-size: 0.9rem;
+        }
+
+        /* Contentor das estrelas */
+        .star-rating {
+            display: flex;
+            gap: 3px;
+            font-size: 1.4rem;
+            color: #d1d5db; /* Cinza claro */
+            cursor: pointer;
+            justify-content: center;
+        }
+
+            /* Estrela ativa (amarela) */
+            .star-rating .star.active {
+                color: #facc15;
+            }
+
+            /* Efeito ao passar o rato */
+            .star-rating .star:hover,
+            .star-rating .star:hover ~ .star {
+                transform: scale(1.1);
+            }
+
+        nav {
+            margin-bottom: 40px; /* Aumenta o espaço entre o topo e o cartão de conteúdo */
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        /* Botão de relatório quando não há avaliação */
+        .btn-relatorio-disabled {
+            opacity: 0.3;
+            filter: grayscale(1);
+            cursor: not-allowed;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+
+        <nav style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 40px; padding: 10px 0;">
+            <a href="alunos.html" class="back-link">← Voltar</a>
+            <div style="display: flex; gap: 10px;"></div>
+        
+            <div style="display: flex; gap: 10px;">
+                <button onclick="prepararNovaAvaliacao()" class="btn"
+                        style="background: #facc15; color: #1e293b; border: none; font-weight: bold;">
+                    + Nova Avaliação
+                </button>
+                <button onclick="gerarRelatoriosComIA()" class="btn" style="background: #22c55e; color: white; font-weight: bold; border: none; box-shadow: 0 2px 4px rgba(0,0,0,0.1);">
+                    ✨ Gerar Relatórios (IA)
+                </button>
+                <button onclick="guardarAvaliacoes()" class="btn btn-primary">Guardar Alterações</button>
+            </div>
+        </nav>
+
+        <div class="card">
+            <h2 style="display: flex; align-items: center; gap: 10px;">
+                Registo de Avaliações
+                <span id="contador-alunos-aval" style="background: var(--primary); color: white; padding: 2px 12px; border-radius: 20px; font-size: 0.9rem; font-weight: bold;">
+                    0
+                </span>
+            </h2>
+
+            <div class="form-group" style="max-width: 400px;">
+                <label>Selecionar Data da Avaliação</label>
+                <div style="display: flex; gap: 10px;">
+                    <select id="data-avaliacao" class="input-aval" onchange="carregarAlunosAvaliacao()">
+                        <option value="">Carregando datas...</option>
+                    </select>
+                    <input type="date" id="nova-data-input" class="input-aval" style="display:none;">
+                </div>
+            </div>
+
+            <div class="filters-grid">
+                <div class="filter-group">
+                    <h4 class="filter-title">Filtro</h4>
+                    <div class="filter-controls">
+                        <div>
+
+                            <label>Pesquisar Atleta</label>
+                            <input type="text" id="search-nome" placeholder="Escreva o nome..." oninput="carregarAlunosAvaliacao()"
+                                   style="width: 100%; padding: 8px; border: 1px solid var(--border); border-radius: 5px;">
+                        </div>
+                    </div>
+                        <div class="filter-controls">
+                            <div>
+                                <label>Turma</label>
+                                <select id="filter-turma" onchange="carregarAlunosAvaliacao()">
+                                    <option value="todas">Todas as Turmas</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+
+                <div class="filter-group">
+                    <h4 class="filter-title">Ordenar</h4>
+                    <div class="filter-controls">
+                        <div>
+                            <label>Critério</label>
+                            <select id="order-by" onchange="carregarAlunosAvaliacao()">
+                                <option value="nome">Nome</option>
+                                <option value="turma">Turma</option>
+                                <option value="escalao">Escalão</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="lista-content">
+                <div class="aluno-row header-labels">
+                    <div style="text-align: left;">Nº</div>
+                    <div style="text-align: left;">Atleta</div>
+                    <div>Assid.</div>
+                    <div>Comp.</div>
+                    <div>Part.</div>
+                    <div>Evol.</div>
+                    <div>Global</div>
+                    <div>IA</div>
+                </div>
+                <div id="lista-alunos-aval"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        window.onload = async () => {
+            const { data: { session } } = await _supabase.auth.getSession();
+            if (!session) {
+                window.location.href = 'index.html'; // Volta para a index onde está o login
+            } else {
+                inicializar(); // Carrega os dados da página normalmente
+            }
+        };
+
+
+        const delay = ms => new Promise(res => setTimeout(res, ms));
+
+        let modoEdicao = true;
+
+        async function carregarDatasAvaliacoes(selecionarUltima = true) {
+            const select = document.getElementById('data-avaliacao');
+            const lista = document.getElementById('lista-alunos-aval');
+
+            const { data, error } = await _supabase
+                .from('avaliacoes_aluno')
+                .select('data')
+                .order('data', { ascending: false });
+
+            // Extrair apenas datas únicas
+            const datasUnicas = [...new Set(data?.map(item => item.data))];
+
+            if (!datasUnicas || datasUnicas.length === 0) {
+                select.innerHTML = '<option value="">(Sem avaliações registadas)</option>';
+                lista.innerHTML = '<div style="padding: 20px; text-align: center; color: #64748b;">Nenhuma avaliação encontrada. Clique em "+ Nova Avaliação" para começar.</div>';
+                atualizarVisualBotoesAcao(false); // Desativa botões de topo
+                return;
+            }
+
+            // Preencher o select
+            select.innerHTML = '';
+            datasUnicas.forEach(d => {
+                const opt = document.createElement('option');
+                opt.value = d;
+                opt.textContent = new Date(d).toLocaleDateString('pt-PT');
+                select.appendChild(opt);
+            });
+
+            if (selecionarUltima) {
+                select.selectedIndex = 0;
+            }
+
+            atualizarVisualBotoesAcao(true); // Ativa botões de topo
+        }
+
+
+        async function carregarTurmas() {
+                const { data, error } = await _supabase
+                    .from('turmas')
+                    .select('*')
+                    .order('ano', { ascending: true })
+                    .order('turma', { ascending: true });
+            const select = document.getElementById('filter-turma');
+
+            if (error) {
+                console.error("Erro ao carregar turmas:", error);
+                return;
+            }
+
+            if (data) {
+                // Limpa e mantém a opção inicial com o valor "todas"
+                select.innerHTML = '<option value="todas">Todas as Turmas</option>';
+                data.forEach(t => {
+                    const opt = document.createElement('option');
+                    opt.value = t.id_turma;
+                    opt.textContent = `${t.ano}º${t.turma}`;
+                    select.appendChild(opt);
+                });
+            }
+        }
+
+        async function carregarAlunosAvaliacao() {
+            const dataSelecionada = document.getElementById('data-avaliacao').value;
+            const novaData = document.getElementById('nova-data-input').value;
+            const dataEfetiva = novaData || dataSelecionada;
+
+            const turmaId = document.getElementById('filter-turma').value;
+            const buscaNome = document.getElementById('search-nome').value; // Captura a pesquisa
+            const ordem = document.getElementById('order-by').value;
+            const lista = document.getElementById('lista-alunos-aval');
+            const contador = document.getElementById('contador-alunos-aval');
+
+            if (!dataEfetiva) {
+                lista.innerHTML = '<div style="padding: 20px; text-align: center; color: #64748b;">Selecione uma data para visualizar os atletas.</div>';
+                if (contador) contador.innerText = "0";
+                return;
+            }
+
+            lista.innerHTML = '<div style="padding: 20px; text-align: center;">A carregar atletas...</div>';
+
+            // 1. Iniciar Query
+            let queryAlunos = _supabase.from('alunos').select('*, turmas(ano, turma)');
+
+            // FILTRO POR NOME (Dinamismo igual ao alunos.html)
+            if (buscaNome) {
+                queryAlunos = queryAlunos.ilike('nome', `%${buscaNome}%`);
+            }
+
+            // Filtro por Turma
+            if (turmaId && turmaId !== 'todas') {
+                queryAlunos = queryAlunos.eq('id_turma', turmaId);
+            }
+
+            const { data: alunos, error: errorAlunos } = await queryAlunos;
+
+            if (errorAlunos || !alunos) {
+                if (contador) contador.innerText = "0";
+                return;
+            }
+
+            // 2. Atualizar Contador
+            if (contador) contador.innerText = alunos.length;
+
+            // 3. Ordenação
+            if (ordem === "nome") {
+                alunos.sort((a, b) => a.nome.localeCompare(b.nome));
+            } else if (ordem === "escalao") {
+                alunos.sort((a, b) => (a.escalao || "").localeCompare(b.escalao || ""));
+            }
+
+            // 4. Procurar avaliações existentes
+            const { data: aval } = await _supabase
+                .from('avaliacoes_aluno')
+                .select('*')
+                .eq('data', dataEfetiva);
+
+            let avaliacoesExistentes = {};
+            aval?.forEach(av => { avaliacoesExistentes[av.id_aluno] = av; });
+
+            // 5. Renderizar
+            lista.innerHTML = '';
+            alunos.forEach(aluno => {
+                const av = avaliacoesExistentes[aluno.id_aluno] || {};
+                const foto = aluno.foto || `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(aluno.nome)}`;
+                const labelTurma = aluno.turmas ? `${aluno.turmas.ano}º${aluno.turmas.turma}` : '---';
+                const relatoTexto = av.relatorio || "";
+                const iconeRelatorio = relatoTexto ? "📝" : "➕";
+
+                lista.innerHTML += `
+            <div class="aluno-row" data-id="${aluno.id_aluno}" data-relatorio="${relatoTexto}">
+                <div class="aluno-numero" style="text-align: left; font-weight: bold; color: var(--primary);">${aluno.numero || '---'}</div>
+                <div class="aluno-info">
+                    <img src="${foto}" class="avatar">
+                    <div><strong>${aluno.nome}</strong><br><small>Turma: ${labelTurma}</small></div>
+                </div>
+                <div>${gerarEstrelas('assiduidade', av.assiduidade || 0)}</div>
+                <div>${gerarEstrelas('comportamento', av.comportamento || 0)}</div>
+                <div>${gerarEstrelas('participacao', av.participacao || 0)}</div>
+                <div>${gerarEstrelas('evolucao', av.evolucao || 0)}</div>
+                <div>${gerarEstrelas('av_global', av.av_global || 0)}</div>
+                <div>
+                    <button type="button" class="btn-relatorio-individual" onclick="editarRelatorio(this)" title="${relatoTexto}">
+                        ${iconeRelatorio}
+                    </button>
+                </div>
+            </div>
+        `;
+
+                atualizarEstadoBotaoRelatorio(lista.lastElementChild);
+            });
+
+            atualizarVisualBotoesAcao(alunos.length > 0);
+        }
+
+
+        function prepararNovaAvaliacao() {
+            const dataInput = document.getElementById('nova-data-input');
+            const dataSelect = document.getElementById('data-avaliacao');
+
+            const hoje = new Date().toISOString().split('T')[0];
+            const novaData = prompt("Insira a data da nova avaliação (AAAA-MM-DD):", hoje);
+
+            if (novaData) {
+                // Adiciona a nova data ao select temporariamente e seleciona-a
+                const opt = document.createElement('option');
+                opt.value = novaData;
+                opt.textContent = new Date(novaData).toLocaleDateString('pt-PT') + " (Nova)";
+                dataSelect.prepend(opt);
+                dataSelect.selectedIndex = 0;
+
+                // Limpa os campos da lista
+                document.querySelectorAll('.input-aval').forEach(input => {
+                    if (input.id !== 'data-avaliacao') input.value = '';
+                });
+                carregarAlunosAvaliacao();
+            }
+        }
+
+        async function guardarAvaliacoes() {
+            const dataSel = document.getElementById('data-avaliacao').value;
+            const dataNova = document.getElementById('nova-data-input').value;
+            const dataAval = dataNova || dataSel;
+
+            if (!dataSel && !dataNova) {
+                alert("❌ Operação cancelada: É necessário selecionar uma data ou criar uma nova avaliação primeiro.");
+                return;
+            }
+
+            if (!dataAval) return alert("Selecione ou introduza uma data para a avaliação.");
+
+            const rows = document.querySelectorAll('#lista-alunos-aval .aluno-row');
+            const avaliacoes = [];
+
+            rows.forEach(row => {
+                const idAluno = row.dataset.id;
+                const getVal = (cat) => parseInt(row.querySelector(`[data-categoria="${cat}"]`).dataset.value) || 0;
+
+                const d = {
+                    assid: getVal('assiduidade'),
+                    comp: getVal('comportamento'),
+                    part: getVal('participacao'),
+                    evol: getVal('evolucao'),
+                    glob: getVal('av_global')
+                };
+
+                const relatorio = row.getAttribute('data-relatorio') || "";
+
+                // Só guarda se houver pelo menos uma estrela ou um relatório
+                if (d.assid > 0 || d.comp > 0 || d.part > 0 || d.evol > 0 || d.glob > 0 || relatorio) {
+                    avaliacoes.push({
+                        id_aluno: parseInt(idAluno),
+                        data: dataAval,
+                        assiduidade: d.assid,
+                        comportamento: d.comp,
+                        participacao: d.part,
+                        evolucao: d.evol,
+                        av_global: d.glob,
+                        relatorio: relatorio
+                    });
+                }
+            });
+
+            if (avaliacoes.length === 0) return alert("Não existem avaliações para guardar.");
+
+            // Upsert garante que se já existir avaliação para este aluno nesta data, ela é atualizada
+            const { error } = await _supabase
+                .from('avaliacoes_aluno')
+                .upsert(avaliacoes, { onConflict: 'id_aluno, data' });
+
+            if (error) {
+                alert("Erro ao guardar: " + error.message);
+            } else {
+                alert("Avaliações guardadas com sucesso!");
+                if (dataNova) location.reload(); // Recarrega para ver a nova data na lista
+            }
+        }
+
+        // Função auxiliar para gerar o HTML das 5 estrelas
+        function gerarEstrelas(categoria, valorAtual = 0) {
+            let html = `<div class="star-rating" data-categoria="${categoria}" data-value="${valorAtual}">`;
+            for (let i = 1; i <= 5; i++) {
+                const classeActive = i <= valorAtual ? 'active' : '';
+                html += `<span class="star ${classeActive}" onclick="setRating(this, ${i})">★</span>`;
+            }
+            html += `</div>`;
+            return html;
+        }
+
+
+        function setRating(starElement, value) {
+            const container = starElement.parentElement;
+            const row = starElement.closest('.aluno-row');
+            const categoria = container.dataset.categoria;
+
+            container.dataset.value = value;
+
+            // Atualiza o visual das estrelas clicadas
+            const stars = container.querySelectorAll('.star');
+            stars.forEach((star, index) => {
+                if (index < value) star.classList.add('active');
+                else star.classList.remove('active');
+            });
+
+            // CÁLCULO AUTOMÁTICO DA MÉDIA GLOBAL (Se não for a própria global a ser clicada)
+            if (categoria !== 'av_global') {
+                const cats = ['assiduidade', 'comportamento', 'participacao', 'evolucao'];
+                let soma = 0;
+                let preenchidos = 0;
+
+                cats.forEach(c => {
+                    const val = parseInt(row.querySelector(`[data-categoria="${c}"]`).dataset.value) || 0;
+                    if (val > 0) {
+                        soma += val;
+                        preenchidos++;
+                    }
+                });
+
+                if (preenchidos > 0) {
+                    const media = Math.round(soma / preenchidos);
+                    const containerGlobal = row.querySelector('[data-categoria="av_global"]');
+                    containerGlobal.dataset.value = media;
+
+                    // Atualiza visual das estrelas globais
+                    const starsGlobal = containerGlobal.querySelectorAll('.star');
+                    starsGlobal.forEach((s, i) => {
+                        if (i < media) s.classList.add('active');
+                        else s.classList.remove('active');
+                    });
+                }
+            }
+
+            // Ativa os botões de ação e o botão de relatório
+            atualizarVisualBotoesAcao(true);
+            atualizarEstadoBotaoRelatorio(row);
+        }
+
+
+
+        function atualizarMediaGlobal(row) {
+            const categorias = ['assiduidade', 'comportamento', 'participacao', 'evolucao'];
+            let soma = 0;
+
+            categorias.forEach(cat => {
+                soma += parseInt(row.querySelector(`[data-categoria="${cat}"]`).dataset.value || 0);
+            });
+
+            const media = Math.round(soma / categorias.length);
+            const globalContainer = row.querySelector('[data-categoria="av_global"]');
+
+            // Atualiza as estrelas visuais da coluna Global
+            globalContainer.dataset.value = media;
+            const stars = globalContainer.querySelectorAll('.star');
+            stars.forEach((star, index) => {
+                index < media ? star.classList.add('active') : star.classList.remove('active');
+            });
+        }
+
+        async function gerarRelatoriosComIA() {
+            const dataSel = document.getElementById('data-avaliacao').value;
+            const dataNova = document.getElementById('nova-data-input').value;
+
+            if (!dataSel && !dataNova) {
+                alert("❌ Operação cancelada: É necessário selecionar uma data ou criar uma nova avaliação primeiro.");
+                return;
+            }
+
+            const rows = document.querySelectorAll('#lista-alunos-aval .aluno-row');
+            const btnPrincipal = event.target;
+
+            btnPrincipal.innerText = "⏳ A gerar...";
+            btnPrincipal.disabled = true;
+
+            for (const row of rows) {
+                const ratings = row.querySelectorAll('.star-rating');
+                let temAvaliacao = false;
+                ratings.forEach(r => {
+                    if (parseInt(r.dataset.value) > 0) temAvaliacao = true;
+                });
+
+                if (!temAvaliacao) {
+                    console.log(`A saltar ${row.querySelector('strong').innerText} (Sem avaliação)`);
+                    continue; // Pula para o próximo aluno
+                }
+
+                const nome = row.querySelector('strong').innerText;
+
+                // Captura o número como constante do tipo Number usando a classe
+                const numeroElemento = row.querySelector('.aluno-numero');
+                const numeroAluno = numeroElemento ? Number(numeroElemento.innerText) : 0;
+
+                const d = {
+                    assid: row.querySelector('[data-categoria="assiduidade"]').dataset.value,
+                    comp: row.querySelector('[data-categoria="comportamento"]').dataset.value,
+                    part: row.querySelector('[data-categoria="participacao"]').dataset.value,
+                    evol: row.querySelector('[data-categoria="evolucao"]').dataset.value,
+                    glob: row.querySelector('[data-categoria="av_global"]').dataset.value
+                };
+
+                if (d.glob == 0) continue;
+
+                const prompt = `Como treinador de BTT/XCO do Desporto Escolar, escreve um relatório (máx 180 caracteres) para o aluno ${nome} com o número ${numeroAluno}. Notas (1-5 estrelas): Assiduidade ${d.assid}, Comportamento ${d.comp}, Participação ${d.part}, Evolução Técnica ${d.evol}, Global ${d.glob}. Onde Global é o reflexo de todas as avaliações. Substitua números por expressões como bom ou excelente.`;
+
+                try {
+                    // REMOVIDO O COMENTÁRIO: Agora a função é chamada de facto
+                    const textoIA = await chamarGeminiReal(prompt);
+
+                    row.setAttribute('data-relatorio', textoIA);
+
+                    const btnRelat = row.querySelector('.btn-relatorio-individual');
+                    if (btnRelat) {
+                        btnRelat.innerText = '📝';
+                        btnRelat.title = textoIA;
+                    }
+                    await delay(3000); // Pausa para evitar erro de quota
+
+                } catch (e) {
+                    console.error("Erro no aluno " + nome, e);
+                }
+            }
+
+            btnPrincipal.innerText = "✨ Gerar Relatórios (IA)";
+            btnPrincipal.disabled = false;
+            alert("Relatórios automáticos concluídos!");
+        }
+
+        async function chamarGeminiReal(prompt) {
+            // Usamos o identificador exato da sua lista (índice 20): gemini-flash-lite-latest
+            // Este modelo é o que tem menos probabilidade de dar erro de quota/limite
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-lite-latest:generateContent?key=${GEMINI_API_KEY}`;
+
+            try {
+                const response = await fetch(url, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        contents: [{ parts: [{ text: prompt }] }]
+                    })
+                });
+
+                const data = await response.json();
+
+                if (data.error) {
+                    console.error("Erro da Google API:", data.error);
+                    // Se der erro 404, tente: gemini-1.5-flash-latest
+                    throw new Error(data.error.message);
+                }
+
+                if (data.candidates && data.candidates[0].content) {
+                    return data.candidates[0].content.parts[0].text.trim();
+                }
+
+                throw new Error("A IA não devolveu texto.");
+
+            } catch (err) {
+                console.error("Falha na chamada:", err);
+                throw err;
+            }
+        }
+
+        function editarRelatorio(btn) {
+            const row = btn.closest('.aluno-row');
+
+            if (btn.classList.contains('btn-relatorio-disabled')) {
+                alert("⚠️ Atribua pelo menos uma estrela antes de gerar o relatório.");
+                return;
+            }
+
+            const nome = row.querySelector('strong').innerText;
+            const relatoAtual = row.getAttribute('data-relatorio') || "";
+
+            const novoRelato = prompt(`Relatório de ${nome}:`, relatoAtual);
+            if (novoRelato !== null) {
+                row.setAttribute('data-relatorio', novoRelato);
+                btn.innerText = novoRelato.trim() ? "📝" : "➕";
+                btn.title = novoRelato;
+            }
+        }
+
+
+        function atualizarVisualBotoesAcao(ativo) {
+            const btnIA = document.querySelector('button[onclick="gerarRelatoriosComIA()"]');
+            const btnGuardar = document.querySelector('button[onclick="guardarAvaliacoes()"]');
+
+            [btnIA, btnGuardar].forEach(btn => {
+                if (btn) {
+                    btn.disabled = !ativo;
+                    btn.style.opacity = ativo ? "1" : "0.4";
+                    btn.style.cursor = ativo ? "pointer" : "not-allowed";
+                }
+            });
+        }
+
+        function atualizarEstadoBotaoRelatorio(row) {
+            if (!row) return;
+            const btn = row.querySelector('.btn-relatorio-individual');
+            if (!btn) return;
+
+            const ratings = row.querySelectorAll('.star-rating');
+            let temAvaliacao = false;
+            ratings.forEach(r => {
+                if (parseInt(r.dataset.value) > 0) temAvaliacao = true;
+            });
+
+            if (temAvaliacao) {
+                btn.classList.remove('btn-relatorio-disabled');
+                btn.style.opacity = "1";
+            } else {
+                btn.classList.add('btn-relatorio-disabled');
+                btn.style.opacity = "0.3";
+            }
+        }
+
+
+        window.onload = async () => {
+            await carregarTurmas();
+            await carregarDatasAvaliacoes(true); // Carrega datas e seleciona a última
+            carregarAlunosAvaliacao();
+        };
+        async function listarModelosDisponiveis() {
+            const url = `https://generativelanguage.googleapis.com/v1beta/models?key=${GEMINI_API_KEY}`;
+            const res = await fetch(url);
+            const data = await res.json();
+            console.log("Modelos que a sua chave pode ver:", data);
+        }
+
+    </script>
+</body>
+</html>

@@ -1,0 +1,173 @@
+﻿<!DOCTYPE html>
+<html lang="pt">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Estatísticas de Assiduidade</title>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="stylesheet" href="style.css">
+    <style>
+        .stats-container {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 30px;
+        }
+
+        .chart-wrapper {
+            background: white;
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+            height: 400px;
+        }
+
+        .badge-total {
+            background: #f1f5f9;
+            color: #475569;
+            padding: 10px 20px;
+            border-radius: 8px;
+            font-weight: bold;
+            display: inline-block;
+            margin-bottom: 20px;
+        }
+
+        .perc-assiduidade {
+            font-weight: bold;
+            color: #10b981;
+        }
+
+        .perc-baixa {
+            color: #ef4444;
+        }
+    </style>
+</head>
+<body>
+    <nav>
+        <a href="index.html" class="back-link">← Menu Principal</a>
+    </nav>
+
+    <div class="table-container">
+        <h2>Estatísticas por Aluno</h2>
+        <div id="resumo-treinos" class="badge-total">A calcular total de treinos...</div>
+
+        <div class="stats-container">
+            <div class="chart-wrapper">
+                <canvas id="graficoAssiduidade"></canvas>
+            </div>
+
+            <table id="tabela-stats">
+                <thead>
+                    <tr>
+                        <th>Aluno</th>
+                        <th>Turma</th>
+                        <th style="text-align:center">Treinos</th>
+                        <th style="text-align:center">Faltas</th>
+                        <th style="text-align:center">% Assiduidade</th>
+                    </tr>
+                </thead>
+                <tbody>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <script src="js/config.js"></script>
+    <script>
+        let meuGrafico = null;
+
+        async function gerarEstatisticas() {
+            // 1. Obter dados das 3 tabelas (conforme memória: nomes em minúsculas)
+            const [resTreinos, resAlunos, resPresencas] = await Promise.all([
+                _supabase.from('treinos').select('id_treino'),
+                _supabase.from('alunos').select('id_aluno, nome, foto, turmas(ano, turma)'),
+                _supabase.from('treinos_aluno').select('id_aluno, id_treino')
+            ]);
+
+            const totalTreinos = resTreinos.data?.length || 0;
+            document.getElementById('resumo-treinos').innerText = `Total de Treinos Realizados: ${totalTreinos}`;
+
+            // 2. Processar dados
+            const statsMap = resAlunos.data.map(aluno => {
+                const presencas = resPresencas.data.filter(p => p.id_aluno === aluno.id_aluno).length;
+                const faltas = totalTreinos - presencas;
+                const percentagem = totalTreinos > 0 ? Math.round((presencas / totalTreinos) * 100) : 0;
+
+                return {
+                    nome: aluno.nome,
+                    foto: aluno.foto,
+                    turma: aluno.turmas ? `${aluno.turmas.ano}º ${aluno.turmas.turma}` : '---',
+                    presencas,
+                    faltas,
+                    percentagem
+                };
+            });
+
+            // Ordenar por mais presenças
+            statsMap.sort((a, b) => b.presencas - a.presencas);
+
+            // 3. Renderizar Tabela
+            const tbody = document.querySelector('#tabela-stats tbody');
+            tbody.innerHTML = "";
+            statsMap.forEach(s => {
+                const classeCor = s.percentagem < 50 ? 'perc-baixa' : '';
+                const fotoHtml = s.foto ? `<img src="${s.foto}" class="avatar-min" style="margin-right:10px">` : '';
+
+                tbody.innerHTML += `
+                    <tr>
+                        <td style="display:flex; align-items:center">${fotoHtml} <strong>${s.nome}</strong></td>
+                        <td>${s.turma}</td>
+                        <td style="text-align:center">${s.presencas}</td>
+                        <td style="text-align:center">${s.faltas}</td>
+                        <td style="text-align:center" class="perc-assiduidade ${classeCor}">${s.percentagem}%</td>
+                    </tr>
+                `;
+            });
+
+            // 4. Renderizar Gráfico
+            renderizarGrafico(statsMap);
+        }
+
+        function renderizarGrafico(dados) {
+            const ctx = document.getElementById('graficoAssiduidade').getContext('2d');
+
+            // Limitamos aos 10 primeiros para não poluir o gráfico
+            const topDados = dados.slice(0, 10);
+
+            if (meuGrafico) meuGrafico.destroy();
+
+            meuGrafico = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: topDados.map(d => d.nome.split(' ')[0]), // Primeiro nome para caber melhor
+                    datasets: [
+                        {
+                            label: 'Presenças',
+                            data: topDados.map(d => d.presencas),
+                            backgroundColor: '#10b981'
+                        },
+                        {
+                            label: 'Faltas',
+                            data: topDados.map(d => d.faltas),
+                            backgroundColor: '#ef4444'
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        y: { beginAtZero: true, stacked: true },
+                        x: { stacked: true }
+                    },
+                    plugins: {
+                        title: { display: true, text: 'Top 10 Alunos (Presenças vs Faltas)' }
+                    }
+                }
+            });
+        }
+
+        window.onload = gerarEstatisticas;
+    </script>
+</body>
+</html>

@@ -1,0 +1,273 @@
+/* VARIÁVEIS DO SISTEMA */
+:root {
+    --primary: #6366f1;
+    --success: #10b981;
+    --danger: #f43f5e;
+    --warning: #f59e0b;
+    --dark: #0f172a;
+    --bg: #f1f5f9;
+    --card: #ffffff;
+    --border: #e2e8f0;
+    --text-main: #334155;
+    --text-muted: #64748b;
+    --masc: #3b82f6;
+    --fem: #ec4899;
+    --shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+}
+
+/* RESET E BASE */
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+}
+
+body {
+    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    background-color: var(--bg);
+    color: var(--text-main);
+    line-height: 1.6;
+    padding: 20px;
+}
+
+/* NAVEGAÇÃO */
+nav {
+    max-width: 1200px;
+    margin: 0 auto;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.back-link {
+    text-decoration: none;
+    color: var(--primary);
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+/* CONTENTORES */
+.container {
+    max-width: 1200px;
+    margin: 40px auto 0; /* Separação de 40px do nav */
+}
+
+.card {
+    background: var(--card);
+    border-radius: 16px;
+    padding: 24px;
+    box-shadow: var(--shadow);
+    border: 1px solid var(--border);
+    margin-bottom: 24px;
+}
+
+/* FORMULÁRIOS (Unificação de aspeto) */
+input[type="text"],
+input[type="number"],
+input[type="date"],
+input[type="tel"],
+select {
+    width: 100%;
+    padding: 12px 16px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background-color: white;
+    font-size: 1rem;
+    color: var(--text-main);
+    transition: all 0.2s;
+    outline: none;
+}
+
+    input:focus, select:focus {
+        border-color: var(--primary);
+        box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.1);
+    }
+
+label {
+    display: block;
+    font-size: 0.85rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    margin-bottom: 8px;
+}
+
+/* TABELAS, BADGES E BOTÕES (Mantidos) */
+table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+th {
+    text-align: left;
+    padding: 16px;
+    background: #f8fafc;
+    color: var(--text-muted);
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    border-bottom: 2px solid var(--border);
+}
+
+td {
+    padding: 16px;
+    border-bottom: 1px solid var(--border);
+    vertical-align: middle;
+}
+
+.btn {
+    display: inline-flex;
+    align-items: center;
+    padding: 10px 20px;
+    border-radius: 10px;
+    font-weight: 600;
+    text-decoration: none;
+    border: none;
+    cursor: pointer;
+}
+
+.btn-primary {
+    background: var(--primary);
+    color: white;
+}
+
+.avatar {
+    width: 44px;
+    height: 44px;
+    border-radius: 10px;
+    object-fit: cover;
+}
+
+.badge-m {
+    background: #dbeafe;
+    color: var(--masc);
+    padding: 4px 10px;
+    border-radius: 6px;
+    font-weight: 700;
+}
+
+.badge-f {
+    background: #fce7f3;
+    color: var(--fem);
+    padding: 4px 10px;
+    border-radius: 6px;
+    font-weight: 700;
+}
+
+/* FILTROS LADO A LADO */
+.filters-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 30px;
+    background: #f8fafc;
+    padding: 20px;
+    border-radius: 8px;
+    margin-bottom: 20px;
+}
+    .filters-grid > div {
+        flex: 1; /* Faz com que todos os filtros tenham a mesma largura */
+    }
+
+.filter-group {
+    flex: 1;
+    min-width: 250px;
+}
+
+
+
+    .filters-grid label {
+        display: block;
+        font-size: 0.75rem;
+        text-transform: uppercase;
+        font-weight: 700;
+        color: var(--text-muted);
+        margin-bottom: 8px;
+    }
+
+/* Esconder o input real */
+#foto-input {
+    width: 0.1px;
+    height: 0.1px;
+    opacity: 0;
+    overflow: hidden;
+    position: absolute;
+    z-index: -1;
+}
+
+/* Estilizar o label como um botão */
+.foto-btn {
+    display: inline-block;
+    padding: 8px 16px;
+    background-color: var(--bg);
+    color: var(--primary);
+    border: 1px solid var(--primary);
+    border-radius: 8px;
+    cursor: pointer;
+    font-weight: 600;
+    font-size: 0.85rem;
+    transition: all 0.2s;
+    margin-top: 10px;
+}
+
+    .foto-btn:hover {
+        background-color: var(--primary);
+        color: white;
+    }
+
+
+/* Estilo base para o "botão" da dorsal */
+.dorsal-badge {
+    padding: 4px 10px;
+    border-radius: 6px;
+    font-weight: bold;
+    color: white;
+    text-align: center;
+    display: inline-block;
+    min-width: 45px;
+    font-size: 0.85rem;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+}
+
+/* Cores por Escalão */
+.badge-benjamins {
+    background-color: #fbbf24;
+    color: #000;
+}
+/* Amarelo */
+.badge-infantis-a {
+    background-color: #60a5fa;
+}
+/* Azul Claro */
+.badge-infantis-b {
+    background-color: #3b82f6;
+}
+/* Azul */
+.badge-iniciados {
+    background-color: #f97316;
+}
+/* Laranja */
+.badge-juvenis {
+    background-color: #22c55e;
+}
+/* Verde */
+.badge-cadetes {
+    background-color: #ef4444;
+}
+/* Vermelho */
+.badge-juniores {
+    background-color: #a855f7;
+}
+/* Roxo */
+.badge-sub-23 {
+    background-color: #14b8a6;
+}
+/* Turquesa */
+.badge-elites {
+    background-color: #1e293b;
+}
+/* Ardósia */
+.badge-default {
+    background-color: #94a3b8;
+}
+/* Cinza (caso não tenha escalão) */
